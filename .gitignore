@@ -37,3 +37,4 @@ coverage/*
 # Graphify knowledge graph artifacts (generated, re-buildable)
 graphify-out/
 .planning/graphs/
+.commandcode/
