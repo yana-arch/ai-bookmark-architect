@@ -72,28 +72,28 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             </header>
 
             {!isAuthenticated ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center bg-[#121418]/40 border border-white/5 rounded-[3rem] shadow-2xl relative overflow-hidden group">
+                <div className="flex flex-col items-center justify-center py-16 text-center bg-[#121418]/40 border border-white/5 rounded-2xl shadow-2xl relative overflow-hidden group">
                     <div className="absolute -top-24 -left-24 w-96 h-96 bg-blue-500/5 rounded-full blur-[100px] pointer-events-none"></div>
                     
-                    <div className="p-8 bg-blue-500/10 text-blue-400 rounded-[2.5rem] mb-8 border border-blue-500/10 shadow-inner group-hover:scale-110 transition-transform duration-1000">
-                        <CloudIcon className="w-16 h-16" />
+                    <div className="p-6 bg-blue-500/10 text-blue-400 rounded-2xl mb-6 border border-blue-500/10 shadow-inner group-hover:scale-110 transition-transform duration-1000">
+                        <CloudIcon className="w-12 h-12" />
                     </div>
-                    <h3 className="text-2xl font-black text-white mb-3 uppercase tracking-tighter">Sync Inactive</h3>
-                    <p className="text-gray-500 text-[11px] max-w-xs mb-10 font-medium leading-relaxed uppercase tracking-widest opacity-60">Sign in to your account to enable autonomous synchronization and backup.</p>
+                    <h3 className="text-xl font-black text-white mb-2 uppercase tracking-tighter">Sync Inactive</h3>
+                    <p className="text-gray-500 text-[11px] max-w-xs mb-8 font-medium leading-relaxed uppercase tracking-widest opacity-60">Sign in to your account to enable autonomous synchronization and backup.</p>
                     
                     <button 
                         onClick={onOpenAuth}
-                        className="px-12 py-5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white text-xs font-black rounded-2xl shadow-2xl shadow-emerald-500/20 transition-all active:scale-[0.97] uppercase tracking-[0.2em]"
+                        className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white text-xs font-black rounded-xl shadow-2xl shadow-emerald-500/20 transition-all active:scale-[0.97] uppercase tracking-[0.2em]"
                     >
                         Establish Cloud Link
                     </button>
                 </div>
             ) : (
-                <div className="space-y-10">
-                    <div className="bg-emerald-500/[0.03] border border-emerald-500/20 p-8 rounded-[2.5rem] flex items-center justify-between shadow-2xl">
-                        <div className="flex items-center space-x-6">
-                            <div className="w-16 h-16 rounded-[1.8rem] bg-emerald-500/20 flex items-center justify-center text-emerald-400 border border-emerald-500/20 shadow-inner">
-                                <ShieldCheckIcon className="w-8 h-8" />
+                <div className="space-y-8">
+                    <div className="bg-emerald-500/[0.03] border border-emerald-500/20 p-6 rounded-2xl flex items-center justify-between shadow-2xl">
+                        <div className="flex items-center space-x-5">
+                            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400 border border-emerald-500/20 shadow-inner">
+                                <ShieldCheckIcon className="w-6 h-6" />
                             </div>
                             <div>
                                 <p className="text-xs font-black text-emerald-400 uppercase tracking-widest">Active Connection: {user?.email}</p>
@@ -102,7 +102,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                         </div>
                     </div>
 
-                    <div className="bg-[#121418]/60 border border-white/5 p-8 rounded-[2.5rem] space-y-6">
+                    <div className="bg-[#121418]/60 border border-white/5 p-6 rounded-2xl space-y-5">
                         <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] flex items-center">
                             <PlusIcon className="w-4 h-4 mr-2 text-blue-400" />
                             Create New Architecture Snapshot
@@ -113,12 +113,12 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                                 value={backupName}
                                 onChange={e => setBackupName(e.target.value)}
                                 placeholder="SNAPSHOT NAME (e.g. WORK_WORKSPACE_01)..."
-                                className="flex-1 bg-black/40 border border-white/5 rounded-2xl px-6 py-4 text-white outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 font-mono text-xs tracking-widest placeholder:text-gray-800 shadow-inner"
+                                className="flex-1 bg-black/40 border border-white/5 rounded-xl px-5 py-3 text-white outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 font-mono text-xs tracking-widest placeholder:text-gray-800 shadow-inner"
                             />
                             <button 
                                 onClick={handleCreateBackup}
                                 disabled={isUploading}
-                                className="px-8 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 text-white font-black py-4 rounded-2xl transition-all shadow-xl uppercase tracking-widest text-[10px] active:scale-[0.97] flex items-center"
+                                className="px-6 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 text-white font-black py-3 rounded-xl transition-all shadow-xl uppercase tracking-widest text-[10px] active:scale-[0.97] flex items-center"
                             >
                                 {isUploading ? (
                                     <RefreshIcon className="w-4 h-4 animate-spin mr-2" />
@@ -136,13 +136,13 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                             <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">Remote Snapshot Registry</h4>
                         </div>
                         {backups.length === 0 ? (
-                            <div className="py-20 border-2 border-dashed border-white/5 rounded-[3rem] text-center bg-black/20">
+                            <div className="py-16 border-2 border-dashed border-white/5 rounded-2xl text-center bg-black/20">
                                 <p className="text-[11px] text-gray-600 font-medium italic">No remote architecture snapshots detected in your cloud vault.</p>
                             </div>
                         ) : (
                             <div className="grid gap-4">
                                 {backups.map(b => (
-                                    <div key={b.id} className="flex items-center justify-between bg-[#121418]/60 border border-white/5 p-6 rounded-[1.8rem] hover:border-white/10 transition-all duration-300 group">
+                                    <div key={b.id} className="flex items-center justify-between bg-[#121418]/60 border border-white/5 p-5 rounded-xl hover:border-white/10 transition-all duration-300 group">
                                         <div className="flex items-center space-x-5">
                                             <div className="p-3 bg-blue-500/10 text-blue-400 rounded-xl group-hover:scale-110 transition-transform duration-500">
                                                 <DatabaseIcon className="w-5 h-5" />

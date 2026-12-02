@@ -53,7 +53,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
     const handleCreateNew = () => {
         const newProfile: AIProfile = {
             id: `profile-${Date.now()}`,
-            name: 'Cấu hình mới',
+            name: 'Custom Profile',
             isDefault: false,
             systemInstruction: 'You are an intelligent bookmark organizer...',
             temperature: 0.5,
@@ -76,7 +76,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
 
     const handleDelete = async (e: React.MouseEvent, id: string) => {
         e.stopPropagation();
-        if (confirm('Bạn có chắc chắn muốn xóa cấu hình này?')) {
+        if (confirm('Delete this AI profile?')) {
             await onDeleteProfile(id);
         }
     };
@@ -92,9 +92,9 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                 </div>
                 <button
                     onClick={handleCreateNew}
-                    className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-[10px] font-black rounded-lg transition-all uppercase tracking-tighter"
+                    className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-[10px] font-bold rounded-lg transition-all uppercase tracking-wider"
                 >
-                    + Tạo mới
+                    + New Profile
                 </button>
             </div>
 
@@ -139,7 +139,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                         value={editingProfile.name}
                         onChange={e => setEditingProfile({ ...editingProfile, name: e.target.value })}
                         className="bg-transparent border-none text-lg font-bold text-white focus:ring-0 p-0 outline-none w-1/2"
-                        placeholder="Tên cấu hình..."
+                        placeholder="Profile Name..."
                     />
                     <div className="flex space-x-2">
                         <button
@@ -154,7 +154,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                             className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] flex items-center"
                         >
                             <SuccessIcon className="w-4 h-4 mr-2" />
-                            Lưu cấu hình
+                            Save Profile
                         </button>
                     </div>
                 </div>
@@ -180,7 +180,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                             onChange={e => setEditingProfile({ ...editingProfile, temperature: parseFloat(e.target.value) })}
                             className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-emerald-500"
                         />
-                        <p className="text-[9px] text-gray-600 italic">0: Khách quan (Chính xác), 2: Sáng tạo (Ngẫu nhiên)</p>
+                        <p className="text-[9px] text-gray-600 italic">0: Deterministic (Strict), 2: Creative (Random)</p>
                     </div>
 
                     <div className="space-y-3">
@@ -194,7 +194,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                             onChange={e => setEditingProfile({ ...editingProfile, topP: parseFloat(e.target.value) })}
                             className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-emerald-500"
                         />
-                        <p className="text-[9px] text-gray-600 italic">Giới hạn tập hợp từ vựng dựa trên xác suất tích lũy.</p>
+                        <p className="text-[9px] text-gray-600 italic">Cumulative probability nucleus sampling threshold.</p>
                     </div>
 
                     <div className="space-y-3">
@@ -210,7 +210,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                             onChange={e => setEditingProfile({ ...editingProfile, requestTokenLimit: parseInt(e.target.value) })}
                             className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-blue-500"
                         />
-                        <p className="text-[9px] text-gray-600 italic">Giới hạn token cho mỗi batch request (Model context window).</p>
+                        <p className="text-[9px] text-gray-600 italic">Model context token window limit per batch request.</p>
                     </div>
                 </div>
 
@@ -265,7 +265,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                                     onChange={e => setEditingProfile({ ...editingProfile, frequencyPenalty: parseFloat(e.target.value) })}
                                     className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-emerald-500"
                                 />
-                                <p className="text-[9px] text-gray-600 italic">Tránh lặp từ (-2 đến 2)</p>
+                                <p className="text-[9px] text-gray-600 italic">Penalizes repetitive vocabulary (-2 to 2)</p>
                             </div>
 
                             <div className="space-y-3">
@@ -279,7 +279,7 @@ export const AIProfilesManager: React.FC<AIProfilesManagerProps> = ({
                                     onChange={e => setEditingProfile({ ...editingProfile, presencePenalty: parseFloat(e.target.value) })}
                                     className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-emerald-500"
                                 />
-                                <p className="text-[9px] text-gray-600 italic">Khuyến khích chủ đề mới (-2 đến 2)</p>
+                                <p className="text-[9px] text-gray-600 italic">Encourages novel topic discovery (-2 to 2)</p>
                             </div>
                         </div>
                     )}

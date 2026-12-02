@@ -49,7 +49,9 @@ interface AppModalsProps {
     brokenLinkCheckState: BrokenLinkCheckState;
     brokenLinkCheckProgress: { current: number; total: number };
     handleStartBrokenLinkCheck: () => void;
+    handleCancelBrokenLinkCheck?: () => void;
     handleCleanBrokenLinks: () => void;
+    onClearLogs?: () => void;
     handleUploadData: (key: string) => Promise<void>;
     handleImportData: (key: string) => Promise<void>;
     handleDeleteBackup: (id: string) => Promise<void>;
@@ -104,7 +106,7 @@ const AppModals: React.FC<AppModalsProps> = (props) => {
     };
 
     return (
-        <Suspense fallback={<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"><div className="text-white">Đang tải...</div></div>}>
+        <Suspense fallback={<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"><div className="text-white">Loading...</div></div>}>
             {props.isGlobalSettingsModalOpen && (
                 <UnifiedSettingsModal
                     isOpen={props.isGlobalSettingsModalOpen}
@@ -182,6 +184,7 @@ const AppModals: React.FC<AppModalsProps> = (props) => {
                     brokenLinkCheckState={props.brokenLinkCheckState}
                     brokenLinkCheckProgress={props.brokenLinkCheckProgress}
                     onStartBrokenLinkCheck={props.handleStartBrokenLinkCheck}
+                    onCancelBrokenLinkCheck={props.handleCancelBrokenLinkCheck}
                     onCleanBrokenLinks={props.handleCleanBrokenLinks}
 
                     // Architecture
@@ -211,6 +214,7 @@ const AppModals: React.FC<AppModalsProps> = (props) => {
                 <LogModal
                     logs={props.detailedLogs}
                     onClose={() => props.setIsLogModalOpen(false)}
+                    onClearLogs={props.onClearLogs}
                 />
             )}
             {props.isAnalyticsDashboardOpen && (

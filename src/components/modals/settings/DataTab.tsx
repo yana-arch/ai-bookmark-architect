@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { Bookmark, Folder } from '@/types';
 import { ExportIcon, DownloadIcon, ImportIcon, UploadIcon, DatabaseIcon, LayersIcon, TagIcon } from '@/src/components/ui/Icons';
+import { normalizeURL } from '@/src/utils/urlUtils';
 
 interface DataTabProps {
     bookmarks: Bookmark[];
@@ -15,6 +16,9 @@ interface DataTabProps {
 export const DataTab: React.FC<DataTabProps> = ({
     bookmarks, folders, onExport, importFile, previewBookmarks, onFileSelect, onImport
 }) => {
+    const existingUrls = useMemo(() => new Set(bookmarks.map(b => normalizeURL(b.url))), [bookmarks]);
+    const conflictCount = useMemo(() => previewBookmarks.filter(b => existingUrls.has(normalizeURL(b.url))).length, [previewBookmarks, existingUrls]);
+
     const [exportOptions, setExportOptions] = useState({
         format: 'html' as 'html' | 'csv' | 'json' | 'md',
         selectedFolders: [] as string[],
@@ -134,7 +138,7 @@ export const DataTab: React.FC<DataTabProps> = ({
                         </div>
                     </div>
 
-                    <div className="lg:col-span-1 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[2.5rem] p-8 flex flex-col items-center justify-center text-center shadow-2xl shadow-blue-500/20 h-full min-h-[300px] relative overflow-hidden group border border-white/10">
+                    <div className="lg:col-span-1 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-8 flex flex-col items-center justify-center text-center shadow-2xl shadow-blue-500/20 h-full min-h-[300px] relative overflow-hidden group border border-white/10">
                         <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
                         <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-400/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700 delay-100"></div>
 
@@ -162,20 +166,20 @@ export const DataTab: React.FC<DataTabProps> = ({
                 </div>
 
                 {!importFile ? (
-                    <div className="border-2 border-dashed border-white/10 rounded-[2.5rem] p-16 flex flex-col items-center justify-center text-center group hover:border-emerald-500/50 hover:bg-emerald-500/5 transition-all cursor-pointer relative bg-[#121418]">
+                    <div className="border-2 border-dashed border-white/10 rounded-2xl p-12 flex flex-col items-center justify-center text-center group hover:border-emerald-500/50 hover:bg-emerald-500/5 transition-all cursor-pointer relative bg-[#121418]">
                         <input
                             type="file"
                             onChange={(e) => e.target.files?.[0] && onFileSelect(e.target.files[0])}
                             className="absolute inset-0 opacity-0 cursor-pointer"
                         />
-                        <div className="p-5 bg-emerald-500/10 text-emerald-400 rounded-[2rem] mb-6 group-hover:scale-110 transition-transform duration-500 shadow-inner">
-                            <UploadIcon className="w-10 h-10" />
+                        <div className="p-4 bg-emerald-500/10 text-emerald-400 rounded-xl mb-4 group-hover:scale-110 transition-transform duration-500 shadow-inner">
+                            <UploadIcon className="w-8 h-8" />
                         </div>
-                        <h4 className="text-xl font-black text-white mb-2 uppercase tracking-tight">Drop data payload</h4>
-                        <p className="text-sm text-gray-500 max-w-sm">Compatible with HTML, CSV, and JSON manifests from all major browser architectures.</p>
+                        <h4 className="text-lg font-black text-white mb-2 uppercase tracking-tight">Drop data payload</h4>
+                        <p className="text-xs text-gray-500 max-w-sm">Compatible with HTML, CSV, and JSON manifests from all major browser architectures.</p>
                     </div>
                 ) : (
-                    <div className="bg-[#121418] border border-white/10 rounded-[2.5rem] p-10 animate-fadeIn relative overflow-hidden">
+                    <div className="bg-[#121418] border border-white/10 rounded-2xl p-8 animate-fadeIn relative overflow-hidden">
                         <div className="flex items-center justify-between mb-10 relative z-10">
                             <div className="flex items-center space-x-5">
                                 <div className="p-4 bg-emerald-500/20 text-emerald-400 rounded-2xl border border-emerald-500/10">
@@ -193,7 +197,7 @@ export const DataTab: React.FC<DataTabProps> = ({
                             {[
                                 { label: 'TOTAL ENTITIES', value: previewBookmarks.length, color: 'text-white' },
                                 { label: 'VALIDATED LINKS', value: previewBookmarks.filter(b => b.url).length, color: 'text-emerald-400' },
-                                { label: 'CONFLICTS', value: 0, color: 'text-orange-400' }
+                                { label: 'CONFLICTS', value: conflictCount, color: 'text-orange-400' }
                             ].map((stat, i) => (
                                 <div key={i} className="bg-black/20 p-6 rounded-3xl border border-white/5 backdrop-blur-sm">
                                     <div className={`text-2xl font-black ${stat.color} mb-1 tracking-tighter`}>{stat.value}</div>

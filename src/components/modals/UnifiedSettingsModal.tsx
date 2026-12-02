@@ -118,6 +118,7 @@ interface UnifiedSettingsModalProps {
     brokenLinkCheckState: BrokenLinkCheckState;
     brokenLinkCheckProgress: { current: number; total: number };
     onStartBrokenLinkCheck: () => void;
+    onCancelBrokenLinkCheck?: () => void;
     onCleanBrokenLinks: () => void;
 
     // Cloud & Backup
@@ -153,7 +154,22 @@ const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = (props) => {
         importFile, previewBookmarks, onFileSelect
     } = props;
 
+    const [prevInitialTab, setPrevInitialTab] = useState<TabType | undefined>(initialTab);
     const [activeTab, setActiveTab] = useState<TabType>(initialTab);
+
+    if (initialTab !== prevInitialTab) {
+        setPrevInitialTab(initialTab);
+        setActiveTab(initialTab);
+    }
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen, onClose]);
 
     // Internal States for Forms
     const [apiName, setApiName] = useState('');
@@ -232,7 +248,7 @@ const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = (props) => {
             provider: apiProvider,
             apiKey,
             apiUrl: apiProvider.includes('custom') ? apiUrl : undefined,
-            model: apiModel || (apiProvider.includes('gemini') ? 'gemini-1.5-flash' : 'gpt-4o'),
+            model: apiModel || (apiProvider.includes('gemini') ? 'gemini-2.5-flash' : 'gpt-4o'),
             status: 'active'
         });
         resetApiForm();
@@ -250,7 +266,11 @@ const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = (props) => {
     const handleDeleteBackup = async (id: string) => {
         if (!window.confirm('Delete this architecture snapshot permanently?')) return;
         try {
-            await supabaseBackupService.deleteBackup(id);
+            if (props.onDeleteBackup) {
+                await props.onDeleteBackup(id);
+            } else {
+                await supabaseBackupService.deleteBackup(id);
+            }
             await checkCloudAuth(); // Refresh list
         } catch (e) {
             console.error('Delete error:', e);
@@ -274,59 +294,59 @@ const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = (props) => {
     ];
 
     return (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] backdrop-blur-md animate-fadeIn transition-all duration-500">
-            <div className="bg-[#121418]/90 border border-white/10 rounded-[3rem] shadow-[0_0_100px_rgba(0,0,0,0.8)] w-full max-w-6xl h-[85vh] flex overflow-hidden glass-effect animate-slideUp relative">
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] backdrop-blur-md animate-fadeIn transition-all duration-300">
+            <div className="bg-[#121418]/95 border border-white/10 rounded-2xl shadow-[0_0_100px_rgba(0,0,0,0.8)] w-full max-w-6xl h-[85vh] flex overflow-hidden glass-effect animate-slideUp relative">
                 {/* Global Glow */}
                 <div className="absolute -top-[20%] -right-[10%] w-[50%] h-[50%] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none"></div>
                 <div className="absolute -bottom-[20%] -left-[10%] w-[50%] h-[50%] bg-blue-500/5 rounded-full blur-[120px] pointer-events-none"></div>
 
                 {/* Sidebar */}
-                <div className="w-72 border-r border-white/5 bg-[#0a0c10]/80 backdrop-blur-xl p-8 flex flex-col relative overflow-hidden">
+                <div className="w-64 border-r border-white/5 bg-[#0a0c10]/80 backdrop-blur-xl p-6 flex flex-col relative overflow-hidden">
                     {/* Decorative element */}
                     <div className="absolute top-0 left-0 w-full h-full pointer-events-none opacity-[0.02]">
                         <div className="absolute -top-24 -left-24 w-64 h-64 bg-emerald-500 rounded-full blur-[80px]"></div>
                         <div className="absolute -bottom-24 -right-24 w-64 h-64 bg-blue-500 rounded-full blur-[80px]"></div>
                     </div>
 
-                    <div className="flex items-center mb-12 px-2 relative z-10">
-                        <div className="p-2.5 bg-gradient-to-br from-emerald-500/20 to-blue-500/10 rounded-2xl border border-white/10 shadow-inner mr-4">
-                            <CogIcon className="w-6 h-6 text-emerald-400" />
+                    <div className="flex items-center mb-8 px-2 relative z-10">
+                        <div className="p-2 bg-gradient-to-br from-emerald-500/20 to-blue-500/10 rounded-xl border border-white/10 shadow-inner mr-3">
+                            <CogIcon className="w-5 h-5 text-emerald-400" />
                         </div>
                         <div>
-                            <h2 className="text-xl font-black text-white tracking-tight uppercase">Settings</h2>
-                            <p className="text-[10px] text-gray-500 font-black uppercase tracking-widest mt-0.5">Control Center</p>
+                            <h2 className="text-lg font-bold text-white tracking-tight uppercase">Settings</h2>
+                            <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mt-0.5">Control Center</p>
                         </div>
                     </div>
 
-                    <nav className="flex-1 space-y-2 relative z-10">
+                    <nav className="flex-1 space-y-1.5 relative z-10">
                         {navItems.map(item => (
                             <button
                                 key={item.id}
                                 onClick={() => setActiveTab(item.id)}
-                                className={`w-full flex items-center px-5 py-4 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all duration-500 group relative ${activeTab === item.id
+                                className={`w-full flex items-center px-4 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all duration-300 group relative ${activeTab === item.id
                                     ? 'bg-white/5 text-white border border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.4)]'
                                     : 'text-gray-500 hover:bg-white/[0.02] hover:text-gray-300'
                                 }`}
                             >
-                                <span className={`mr-4 transition-all duration-500 ${activeTab === item.id ? 'text-emerald-400 scale-110' : 'text-gray-600 group-hover:text-gray-400'}`}>
+                                <span className={`mr-3 transition-all duration-300 ${activeTab === item.id ? 'text-emerald-400 scale-110' : 'text-gray-600 group-hover:text-gray-400'}`}>
                                     {item.icon}
                                 </span>
                                 {item.label}
                                 
                                 {activeTab === item.id && (
-                                    <div className="absolute left-0 w-1 h-6 bg-emerald-500 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.8)]"></div>
+                                    <div className="absolute left-0 w-1 h-5 bg-emerald-500 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.8)]"></div>
                                 )}
                             </button>
                         ))}
                     </nav>
 
-                    <div className="mt-8 pt-8 border-t border-white/5 relative z-10">
+                    <div className="mt-6 pt-6 border-t border-white/5 relative z-10">
                         <button
                             onClick={onClose}
-                            className="w-full flex items-center px-5 py-4 rounded-2xl text-[11px] font-black uppercase tracking-widest text-gray-500 hover:bg-red-500/10 hover:text-red-400 transition-all border border-transparent hover:border-red-500/10 active:scale-95"
+                            className="w-full flex items-center px-4 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider text-gray-500 hover:bg-red-500/10 hover:text-red-400 transition-all border border-transparent hover:border-red-500/10 active:scale-95"
                         >
-                            <XIcon className="w-4 h-4 mr-4" />
-                            Exit Terminal
+                            <XIcon className="w-4 h-4 mr-3" />
+                            Close Settings
                         </button>
                     </div>
                 </div>
@@ -354,6 +374,7 @@ const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = (props) => {
                                 apiEditingId={apiEditingId}
                                 handleAddApiKey={handleAddApiKey}
                                 onEditApiConfig={handleEditApiConfig}
+                                onCancelEdit={resetApiForm}
                             />
                         )}
 
@@ -400,6 +421,9 @@ const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = (props) => {
                                 folderTemplates={folderTemplates}
                                 onApplyFolderTemplate={onApplyFolderTemplate}
                                 onSaveFolderTemplate={onSaveFolderTemplate}
+                                onDeleteFolderTemplate={props.onDeleteFolderTemplate}
+                                selectedTemplateId={props.selectedTemplateId}
+                                onSelectedTemplateChange={props.onSelectedTemplateChange}
                             />
                         )}
 
@@ -410,6 +434,9 @@ const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = (props) => {
                                 brokenLinkCheckState={brokenLinkCheckState}
                                 brokenLinkCheckProgress={brokenLinkCheckProgress}
                                 onStartBrokenLinkCheck={onStartBrokenLinkCheck}
+                                onCancelBrokenLinkCheck={props.onCancelBrokenLinkCheck}
+                                brokenLinks={props.brokenLinks}
+                                onCleanBrokenLinks={props.onCleanBrokenLinks}
                             />
                         )}
 

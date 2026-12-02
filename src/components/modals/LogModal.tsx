@@ -6,6 +6,7 @@ import { formatNumber } from '@/src/utils/formatUtils';
 interface LogModalProps {
     logs: DetailedLog[];
     onClose: () => void;
+    onClearLogs?: () => void;
 }
 
 const LogEntry: React.FC<{ log: DetailedLog }> = ({ log }) => {
@@ -48,7 +49,7 @@ const LogEntry: React.FC<{ log: DetailedLog }> = ({ log }) => {
                 >
                     <ClipboardIcon className="w-4 h-4 text-gray-400" />
                 </button>
-                {copied && <span className="absolute top-10 right-2 text-xs text-emerald-400">Đã sao chép!</span>}
+                {copied && <span className="absolute top-10 right-2 text-xs text-emerald-400">Copied!</span>}
             </div>
             {log.usage && log.usage.promptTokens !== undefined && log.usage.completionTokens !== undefined && log.usage.totalTokens !== undefined && (
                 <div className="mt-3 pt-3 border-t border-gray-700/50 text-xs text-gray-400 font-mono">
@@ -64,7 +65,7 @@ const LogEntry: React.FC<{ log: DetailedLog }> = ({ log }) => {
     );
 };
 
-const LogModal: React.FC<LogModalProps> = ({ logs, onClose }) => {
+const LogModal: React.FC<LogModalProps> = ({ logs, onClose, onClearLogs }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedType, setSelectedType] = useState<string>('all');
     const [autoScroll, setAutoScroll] = useState(true);
@@ -134,10 +135,8 @@ const LogModal: React.FC<LogModalProps> = ({ logs, onClose }) => {
     };
 
     const handleClearLogs = () => {
-        if (window.confirm('Bạn có chắc chắn muốn xóa tất cả logs không? Hành động này không thể hoàn tác.')) {
-            // This would need to be implemented in the parent component
-            // For now, just show a message
-            alert('Tính năng xóa logs sẽ được triển khai trong phiên bản tương lai.');
+        if (window.confirm('Are you sure you want to clear all logs? This action cannot be undone.')) {
+            onClearLogs?.();
         }
     };
 
@@ -146,9 +145,9 @@ const LogModal: React.FC<LogModalProps> = ({ logs, onClose }) => {
             <div className="bg-[#21252C] rounded-xl shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col">
                 <header className="flex items-center justify-between p-4 border-b border-gray-700/50 flex-shrink-0">
                     <div>
-                        <h2 className="text-xl font-bold text-white">Chi tiết Log Kỹ thuật</h2>
+                        <h2 className="text-xl font-bold text-white">Technical Logs</h2>
                         <div className="flex items-center space-x-4 mt-2 text-sm text-gray-400">
-                            <span>Tổng: {logStats.total}</span>
+                            <span>Total: {logStats.total}</span>
                             <span>Info: {logStats.info}</span>
                             <span>Request: {logStats.request}</span>
                             <span>Response: {logStats.response}</span>
@@ -165,7 +164,7 @@ const LogModal: React.FC<LogModalProps> = ({ logs, onClose }) => {
                             <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                             <input
                                 type="text"
-                                placeholder="Tìm kiếm logs..."
+                                placeholder="Search logs..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full pl-10 pr-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500"
@@ -177,10 +176,11 @@ const LogModal: React.FC<LogModalProps> = ({ logs, onClose }) => {
                             onChange={(e) => setSelectedType(e.target.value)}
                             className="px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-blue-500"
                         >
-                            <option value="all">Tất cả loại</option>
+                            <option value="all">All Types</option>
                             <option value="info">Info</option>
                             <option value="request">Request</option>
                             <option value="response">Response</option>
+                            <option value="success">Success</option>
                             <option value="error">Error</option>
                         </select>
 
@@ -191,25 +191,25 @@ const LogModal: React.FC<LogModalProps> = ({ logs, onClose }) => {
                                 onChange={(e) => setAutoScroll(e.target.checked)}
                                 className="rounded border-gray-600 text-blue-600 focus:ring-blue-500"
                             />
-                            <span>Tự động cuộn</span>
+                            <span>Auto-scroll</span>
                         </label>
 
                         <button
                             onClick={handleExportLogs}
                             className="flex items-center space-x-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
-                            title="Xuất logs"
+                            title="Export logs"
                         >
                             <ExportIcon className="w-4 h-4" />
-                            <span>Xuất</span>
+                            <span>Export</span>
                         </button>
 
                         <button
                             onClick={handleClearLogs}
                             className="flex items-center space-x-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors"
-                            title="Xóa tất cả logs"
+                            title="Clear all logs"
                         >
                             <TrashIcon className="w-4 h-4" />
-                            <span>Xóa</span>
+                            <span>Clear</span>
                         </button>
                     </div>
                 </div>
@@ -224,28 +224,28 @@ const LogModal: React.FC<LogModalProps> = ({ logs, onClose }) => {
                         </>
                     ) : (
                         <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                            <p className="text-lg mb-2">Không tìm thấy log nào</p>
-                            <p className="text-sm">Thử điều chỉnh bộ lọc hoặc tìm kiếm</p>
+                            <p className="text-lg mb-2">No logs found</p>
+                            <p className="text-sm">Try adjusting search or filters</p>
                         </div>
                     )}
                 </main>
 
                 <footer className="p-4 border-t border-gray-700/50 flex-shrink-0 flex justify-between items-center">
                     <div className="text-sm text-gray-400">
-                        Hiển thị {filteredLogs.length} / {logs.length} logs
+                        Showing {filteredLogs.length} / {logs.length} logs
                     </div>
                     <div className="space-x-2">
                         <button
                             onClick={handleClearLogs}
                             className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors"
                         >
-                            Xóa Logs
+                            Clear Logs
                         </button>
                         <button
                             onClick={onClose}
                             className="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors"
                         >
-                            Đóng
+                            Close
                         </button>
                     </div>
                 </footer>

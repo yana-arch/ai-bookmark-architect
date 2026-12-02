@@ -43,29 +43,29 @@ const ImportPreview: React.FC<ImportPreviewProps> = ({
         .slice(0, 5);
 
     return (
-        <div className="bg-[#282C34] rounded-xl shadow-2xl p-6 w-full max-w-4xl max-h-[80vh] overflow-y-auto">
+        <div className="bg-[#282C34] rounded-2xl shadow-2xl p-6 w-full max-w-4xl max-h-[80vh] overflow-y-auto">
             <div className="flex items-center mb-6">
                 <FileIcon className="w-6 h-6 mr-3 text-blue-400" />
-                <h2 className="text-xl font-bold text-white">Xem Trước Import</h2>
+                <h2 className="text-xl font-bold text-white">Import Preview</h2>
             </div>
 
             {/* Statistics Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="bg-gray-800/50 rounded-lg p-4 text-center">
                     <div className="text-2xl font-bold text-blue-400">{totalBookmarks}</div>
-                    <div className="text-sm text-gray-400">Tổng số</div>
+                    <div className="text-sm text-gray-400">Total</div>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4 text-center">
                     <div className="text-2xl font-bold text-green-400">{validBookmarks}</div>
-                    <div className="text-sm text-gray-400">Hợp lệ</div>
+                    <div className="text-sm text-gray-400">Valid</div>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4 text-center">
                     <div className="text-2xl font-bold text-yellow-400">{newBookmarks}</div>
-                    <div className="text-sm text-gray-400">Mới</div>
+                    <div className="text-sm text-gray-400">New</div>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4 text-center">
                     <div className="text-2xl font-bold text-red-400">{duplicates}</div>
-                    <div className="text-sm text-gray-400">Trùng lặp</div>
+                    <div className="text-sm text-gray-400">Duplicates</div>
                 </div>
             </div>
 
@@ -74,14 +74,14 @@ const ImportPreview: React.FC<ImportPreviewProps> = ({
                 <div className="bg-yellow-900/20 border border-yellow-600/30 rounded-lg p-4 mb-6">
                     <div className="flex items-center mb-2">
                         <WarningIcon className="w-5 h-5 mr-2 text-yellow-400" />
-                        <span className="text-yellow-400 font-semibold">Cảnh báo</span>
+                        <span className="text-yellow-400 font-semibold">Warning</span>
                     </div>
                     <ul className="text-sm text-yellow-200 space-y-1">
                         {duplicates > 0 && (
-                            <li>• {duplicates} bookmark trùng lặp sẽ được bỏ qua</li>
+                            <li>• {duplicates} duplicate bookmarks will be skipped</li>
                         )}
                         {invalidUrls > 0 && (
-                            <li>• {invalidUrls} URL không hợp lệ sẽ được bỏ qua</li>
+                            <li>• {invalidUrls} invalid URLs will be skipped</li>
                         )}
                     </ul>
                 </div>
@@ -89,7 +89,7 @@ const ImportPreview: React.FC<ImportPreviewProps> = ({
 
             {/* Domain Statistics */}
             <div className="mb-6">
-                <h3 className="text-lg font-semibold text-white mb-3">Thống kê theo Domain</h3>
+                <h3 className="text-lg font-semibold text-white mb-3">Domain Statistics</h3>
                 <div className="bg-gray-900/30 rounded-lg p-4">
                     <div className="space-y-2">
                         {topDomains.map(([domain, count]) => (
@@ -104,7 +104,7 @@ const ImportPreview: React.FC<ImportPreviewProps> = ({
 
             {/* Sample Bookmarks */}
             <div className="mb-6">
-                <h3 className="text-lg font-semibold text-white mb-3">Mẫu Bookmarks (10 đầu tiên)</h3>
+                <h3 className="text-lg font-semibold text-white mb-3">Bookmark Preview (First 10)</h3>
                 <div className="bg-gray-900/30 rounded-lg p-4 max-h-64 overflow-y-auto">
                     <div className="space-y-3">
                         {bookmarks.slice(0, 10).map((bm, index) => (
@@ -127,7 +127,7 @@ const ImportPreview: React.FC<ImportPreviewProps> = ({
                         ))}
                         {bookmarks.length > 10 && (
                             <div className="text-center text-gray-500 text-sm py-2">
-                ... và {bookmarks.length - 10} bookmark khác
+                                ... and {bookmarks.length - 10} other bookmarks
                             </div>
                         )}
                     </div>
@@ -141,14 +141,14 @@ const ImportPreview: React.FC<ImportPreviewProps> = ({
                     disabled={isProcessing}
                     className="bg-gray-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
-          Hủy
+                    Cancel
                 </button>
                 <button
                     onClick={onConfirm}
                     disabled={isProcessing || validBookmarks === 0}
                     className="bg-blue-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
-                    {isProcessing ? 'Đang xử lý...' : `Import ${validBookmarks} bookmark`}
+                    {isProcessing ? 'Processing...' : `Import ${validBookmarks} Bookmarks`}
                 </button>
             </div>
         </div>

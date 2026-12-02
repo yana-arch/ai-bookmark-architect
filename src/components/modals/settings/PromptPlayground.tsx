@@ -56,7 +56,7 @@ export const PromptPlayground: React.FC<PromptPlaygroundProps> = ({
             setResult({ categorized, usage });
             setRawText(raw);
         } catch (err: any) {
-            setError(err.message || 'Lỗi không xác định khi test.');
+            setError(err.message || 'Unknown test error.');
         } finally {
             setIsLoading(false);
         }
@@ -109,14 +109,14 @@ export const PromptPlayground: React.FC<PromptPlaygroundProps> = ({
                                 isLoading ? 'bg-gray-700 text-gray-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg'
                             }`}
                         >
-                            {isLoading ? 'Đang phân tích...' : <><PlayIcon className="w-4 h-4 mr-2" /> Chạy Thử Nghiệm</>}
+                            {isLoading ? 'Analyzing...' : <><PlayIcon className="w-4 h-4 mr-2" /> Run Test</>}
                         </button>
                     </div>
 
                     {/* Output Area */}
                     <div className="w-1/2 flex flex-col p-4 bg-black/20">
                         <div className="flex justify-between items-center mb-2">
-                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Kết quả AI</h3>
+                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">AI Output</h3>
                             {result?.usage && (
                                 <span className="text-[10px] text-gray-500 font-mono">
                                     Tokens: {result.usage.totalTokens || (result.usage.promptTokens + result.usage.completionTokens)}
@@ -126,21 +126,21 @@ export const PromptPlayground: React.FC<PromptPlaygroundProps> = ({
 
                         {error && (
                             <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm font-mono">
-                                <strong>Lỗi:</strong> {error}
+                                <strong>Error:</strong> {error}
                             </div>
                         )}
 
                         <div className="flex-1 overflow-y-auto custom-scrollbar">
                             {!result && !error && !isLoading && (
                                 <div className="h-full flex items-center justify-center text-gray-600 text-sm italic">
-                                    Nhấn "Chạy Thử Nghiệm" để xem kết quả
+                                    Click &quot;Run Test&quot; to view output
                                 </div>
                             )}
 
                             {isLoading && (
                                 <div className="h-full flex flex-col items-center justify-center space-y-4">
                                     <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                                    <p className="text-blue-400 text-xs font-mono animate-pulse">AI đang suy nghĩ...</p>
+                                    <p className="text-blue-400 text-xs font-mono animate-pulse">AI is thinking...</p>
                                 </div>
                             )}
 

@@ -100,7 +100,7 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
                         <button
                             key={style.id}
                             onClick={() => onStyleChange(style.id)}
-                            className={`relative flex flex-col items-start text-left p-6 rounded-[2rem] border transition-all duration-500 group overflow-hidden ${
+                            className={`relative flex flex-col items-start text-left p-6 rounded-2xl border transition-all duration-500 group overflow-hidden ${
                                 selectedStyle === style.id
                                     ? 'bg-blue-600/10 border-blue-500 shadow-[0_0_30px_rgba(59,130,246,0.1)]'
                                     : 'bg-[#121418]/60 border-white/5 hover:border-white/10'
@@ -134,40 +134,40 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
             </section>
             
             {/* Global Reasoning Parameters */}
-            <section className="bg-[#121418]/40 border border-white/5 rounded-[2.5rem] p-10 relative overflow-hidden shadow-xl">
-                <div className="flex items-center space-x-4 mb-10 relative z-10">
-                    <div className="p-3 bg-blue-500/10 rounded-2xl border border-blue-500/10">
-                        <TagIcon className="w-6 h-6 text-blue-400" />
+            <section className="bg-[#121418]/40 border border-white/5 rounded-2xl p-6 relative overflow-hidden shadow-xl">
+                <div className="flex items-center space-x-3 mb-6 relative z-10">
+                    <div className="p-2.5 bg-blue-500/10 rounded-xl border border-blue-500/10">
+                        <TagIcon className="w-5 h-5 text-blue-400" />
                     </div>
                     <div>
-                        <h3 className="text-xs font-black text-white uppercase tracking-widest">Global Reasoning Parameters</h3>
-                        <p className="text-[10px] text-gray-500 italic mt-0.5 font-medium">Configure extraction density and semantic output language</p>
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">Global Reasoning Parameters</h3>
+                        <p className="text-[10px] text-gray-500 italic mt-0.5">Configure extraction density and semantic output language</p>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-10 relative z-10">
-                    <div className="space-y-6">
-                        <div className="flex flex-col space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
+                    <div className="space-y-4">
+                        <div className="flex flex-col space-y-2">
                             <div className="flex justify-between items-center px-1">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Tags Per Bookmark</label>
-                                <span className="text-[11px] text-blue-400 font-mono font-black bg-blue-500/10 px-3 py-1 rounded-lg border border-blue-500/10">{tagCount} TAGS</span>
+                                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Tags Per Bookmark</label>
+                                <span className="text-[11px] text-blue-400 font-mono font-bold bg-blue-500/10 px-2.5 py-0.5 rounded border border-blue-500/10">{tagCount} TAGS</span>
                             </div>
                             <input 
                                 type="range" min="1" max="10" step="1"
                                 value={tagCount} onChange={e => onTagCountChange(parseInt(e.target.value))}
                                 className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all"
                             />
-                            <p className="text-[9px] text-gray-600 leading-relaxed font-medium">Higher counts improve discovery but increase folder complexity.</p>
+                            <p className="text-[10px] text-gray-500 leading-relaxed">Higher counts improve discovery but increase folder complexity.</p>
                         </div>
                     </div>
 
-                    <div className="space-y-6">
-                        <div className="flex flex-col space-y-3">
+                    <div className="space-y-4">
+                        <div className="flex flex-col space-y-2">
                             <div className="flex justify-between items-center px-1">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Semantic Language</label>
+                                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Semantic Language</label>
                                 <div className="flex items-center space-x-1.5">
                                     <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></div>
-                                    <span className="text-[9px] text-blue-400 font-black uppercase tracking-tighter">Output Tuning</span>
+                                    <span className="text-[9px] text-blue-400 font-bold uppercase tracking-wider">Output Tuning</span>
                                 </div>
                             </div>
                             <input 
@@ -175,7 +175,7 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
                                 value={tagLanguage} 
                                 onChange={e => onTagLanguageChange(e.target.value)}
                                 placeholder="e.g. English, Vietnamese, Tech Slang..."
-                                className="w-full bg-black/30 border border-white/5 rounded-2xl px-5 py-4 text-sm text-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all font-medium placeholder:text-gray-700 shadow-inner"
+                                className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder:text-gray-600 shadow-inner"
                             />
                         </div>
                     </div>
@@ -183,32 +183,28 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
             </section>
 
             {/* Global Tag Engine Section */}
-            <section className="bg-gradient-to-br from-purple-500/10 to-indigo-500/5 border border-purple-500/10 rounded-[2.5rem] p-10 relative overflow-hidden shadow-2xl shadow-purple-500/5">
-                <div className="absolute top-0 right-0 p-10 opacity-[0.05] pointer-events-none group-hover:scale-110 transition-transform duration-1000">
-                    <LayersIcon className="w-40 h-40 text-purple-400" />
-                </div>
-
+            <section className="bg-gradient-to-br from-purple-500/10 to-indigo-500/5 border border-purple-500/10 rounded-2xl p-6 relative overflow-hidden shadow-xl">
                 <div className="flex items-center justify-between relative z-10">
-                    <div className="flex items-center space-x-4">
-                        <div className="p-3 bg-purple-500/20 rounded-2xl border border-purple-500/20 shadow-inner">
-                            <LayersIcon className="w-6 h-6 text-purple-400" />
+                    <div className="flex items-center space-x-3">
+                        <div className="p-2.5 bg-purple-500/20 rounded-xl border border-purple-500/20 shadow-inner">
+                            <LayersIcon className="w-5 h-5 text-purple-400" />
                         </div>
                         <div>
-                            <h3 className="text-xs font-black text-white uppercase tracking-widest">Global Tag Engine</h3>
-                            <p className="text-[10px] text-gray-500 italic mt-0.5 font-medium">Dual-phase classification: Extraction → Global Mapping</p>
+                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">Global Tag Engine</h3>
+                            <p className="text-[10px] text-gray-500 italic mt-0.5">Dual-phase classification: Extraction → Global Mapping</p>
                         </div>
                     </div>
                     <button
                         onClick={() => onTagDrivenModeChange(!tagDrivenMode)}
-                        className={`w-16 h-8 rounded-full transition-all duration-500 relative shadow-2xl ${tagDrivenMode ? 'bg-purple-600 shadow-purple-500/20' : 'bg-gray-800'}`}
+                        className={`w-14 h-7 rounded-full transition-all duration-300 relative ${tagDrivenMode ? 'bg-purple-600 shadow-purple-500/20' : 'bg-gray-800'}`}
                     >
-                        <div className={`absolute top-1.5 w-5 h-5 bg-white rounded-full transition-all duration-500 shadow-lg ${tagDrivenMode ? 'left-9' : 'left-1.5'}`} />
+                        <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all duration-300 shadow ${tagDrivenMode ? 'left-8' : 'left-1'}`} />
                     </button>
                 </div>
                 
-                <div className="mt-8 relative z-10">
-                    <p className="text-[10px] text-gray-400 leading-relaxed max-w-2xl font-medium">
-                        Khi bật, hệ thống sẽ thực hiện quy trình 2 giai đoạn: Trước tiên trích xuất các nhãn (tags) từ bookmarks, sau đó sử dụng AI để lập bản đồ các nhãn này vào một cấu trúc thư mục nhất quán. Phương pháp này giúp giảm thiểu sự phân mảnh và lặp lại thư mục.
+                <div className="mt-4 relative z-10">
+                    <p className="text-xs text-gray-400 leading-relaxed max-w-2xl">
+                        When enabled, the system uses a 2-phase pipeline: first extracting high-signal semantic tags from bookmarks, then utilizing AI to map these tags into a consolidated, non-redundant folder taxonomy. This minimizes duplicate and fragmented categories.
                     </p>
                 </div>
             </section>
@@ -225,13 +221,13 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
             />
 
             {/* Prompt Modifiers Section */}
-            <section className="bg-[#121418]/40 border border-white/5 rounded-[2.5rem] p-10 relative overflow-hidden shadow-xl">
+            <section className="bg-[#121418]/40 border border-white/5 rounded-2xl p-8 relative overflow-hidden shadow-xl">
                 <div className="absolute bottom-0 right-0 p-10 opacity-[0.03] pointer-events-none group-hover:scale-110 transition-transform duration-1000">
                     <FolderIcon className="w-48 h-48 text-white" />
                 </div>
 
-                <div className="flex items-center space-x-4 mb-10 relative z-10">
-                    <div className="p-3 bg-blue-500/10 rounded-2xl border border-blue-500/10">
+                <div className="flex items-center space-x-4 mb-8 relative z-10">
+                    <div className="p-3 bg-blue-500/10 rounded-xl border border-blue-500/10">
                         <SparklesIcon className="w-6 h-6 text-blue-400" />
                     </div>
                     <div>
@@ -242,13 +238,13 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 relative z-10">
                     {/* Max Folder Depth Slider */}
-                    <div className="col-span-1 md:col-span-2 lg:col-span-3 p-8 bg-black/40 border border-white/5 hover:border-blue-500/30 rounded-[2rem] transition-all group shadow-inner">
+                    <div className="col-span-1 md:col-span-2 lg:col-span-3 p-6 bg-black/40 border border-white/5 hover:border-blue-500/30 rounded-2xl transition-all group shadow-inner">
                         <div className="flex justify-between items-center mb-6">
                             <div>
                                 <h4 className="text-[11px] font-black text-white uppercase tracking-wider">Max Taxonomy Depth</h4>
                                 <p className="text-[10px] text-gray-500 font-medium mt-1">Maximum allowed nesting levels (1 = completely flat)</p>
                             </div>
-                            <div className="text-blue-400 font-black text-base bg-blue-500/20 px-4 py-2 rounded-2xl border border-blue-500/20 shadow-xl">
+                            <div className="text-blue-400 font-black text-base bg-blue-500/20 px-4 py-2 rounded-xl border border-blue-500/20 shadow-xl">
                                 {promptModifiers.maxFolderDepth || 2}
                             </div>
                         </div>
@@ -280,7 +276,7 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
                     ].map((mod) => {
                         const isChecked = promptModifiers[mod.key as keyof PromptModifiers] as boolean;
                         return (
-                            <label key={mod.key} className={`flex items-center space-x-4 p-5 rounded-[1.5rem] cursor-pointer transition-all duration-300 border ${
+                            <label key={mod.key} className={`flex items-center space-x-4 p-4 rounded-xl cursor-pointer transition-all duration-300 border ${
                                 isChecked 
                                     ? 'bg-blue-600/10 border-blue-500/40 shadow-[0_0_20px_rgba(59,130,246,0.1)]' 
                                     : 'bg-black/30 border-white/5 hover:border-white/10'
@@ -340,7 +336,7 @@ export const IntelligenceTab: React.FC<IntelligenceTabProps> = ({
                             className="w-full h-32 bg-[#121418] border border-white/10 rounded-2xl p-5 text-sm text-gray-200 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none resize-none transition-all shadow-inner"
                             placeholder="Add specific rules (e.g. 'Always use Vietnamese', 'Prefer deep nesting')..."
                         />
-                        <p className="text-[10px] text-gray-500 italic px-1">Các quy tắc này sẽ được ưu tiên cao nhất, ghi đè lên System Prompt của Profile hiện tại.</p>
+                        <p className="text-[10px] text-gray-500 italic px-1">These custom directives take the highest priority, augmenting the active AI Profile system prompt.</p>
                     </div>
                 </div>
             </section>
