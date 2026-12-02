@@ -5,10 +5,10 @@ import type {
     PromptModifiers, 
     ProcessingResult,
     CategorizedBookmark,
-    Folder
+    Folder,
+    UserCorrection
 } from '@/types';
-import { WorkerManager, type WorkerMessage } from './processing/workerManager';
-import { PromptBuilder } from './promptBuilder';
+import { WorkerManager, type WorkerMessage, type WorkerBatchData } from './processing/workerManager';
 
 export type AIJobType = 'categorize' | 'extract_tags' | 'map_folders';
 
@@ -30,6 +30,13 @@ export interface AIJobConfig {
         modifiers?: PromptModifiers;
         currentTree?: Folder[];
         customInstructions?: string;
+        systemPrompt?: string;
+        maxRetries?: number;
+        processingMode?: 'parallel' | 'sequential';
+        tagCount?: number;
+        tagLanguage?: string;
+        userHistory?: UserCorrection[];
+        uniqueTags?: string[];
     };
     onProgress?: (progress: AIJobProgress) => void;
     onLog?: (msg: string) => void;
@@ -47,81 +54,85 @@ export interface IAIOrchestrator {
     execute<T = CategorizedBookmark | string>(job: AIJobConfig): Promise<ProcessingResult<T>>;
     
     /**
-     * Terminates any active jobs and cleans up resources.
+     * Cancels active jobs gracefully.
+     */
+    cancel(): void;
+
+    /**
+     * Terminates any active jobs and cleans up resources immediately.
      */
     terminate(): void;
 }
 
 export class AIOrchestrator implements IAIOrchestrator {
     private workerManager: WorkerManager;
-    private activeJobs: AbortController[] = [];
+    private activeManagers: Set<WorkerManager> = new Set();
 
     constructor() {
         this.workerManager = new WorkerManager((msg) => this.handleWorkerMessage(msg));
     }
 
-    private handleWorkerMessage(message: WorkerMessage) {
-        // Shared message handling if needed, though execute() uses a local scoped handler
+    private handleWorkerMessage(_message: WorkerMessage) {
+        // Shared fallback message handler
+    }
+
+    cancel(): void {
+        this.activeManagers.forEach(mgr => mgr.cancelAll());
+    }
+
+    terminate(): void {
+        this.activeManagers.forEach(mgr => mgr.terminateAll());
+        this.activeManagers.clear();
+        this.workerManager.terminateAll();
     }
 
     async execute<T = CategorizedBookmark | string>(job: AIJobConfig): Promise<ProcessingResult<T>> {
         const { type, bookmarks, options, onProgress, onLog } = job;
-        const total = bookmarks.length;
-        const batchSize = Math.max(1, options.batchSize);
-        const totalBatches = Math.ceil(total / batchSize);
+        
+        if (type !== 'map_folders' && bookmarks.length === 0) {
+            return {
+                data: [],
+                usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 }
+            };
+        }
+
+        const isMapFolders = type === 'map_folders';
+        const total = isMapFolders ? (options.uniqueTags?.length || 0) : bookmarks.length;
+        const batchSize = isMapFolders ? 1 : Math.max(1, options.batchSize);
+        const totalBatches = isMapFolders ? 1 : Math.ceil(bookmarks.length / batchSize);
         
         let processed = 0;
         let allResults: T[] = [];
         const totalUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
 
-        const systemPrompt = options.profile.systemInstruction || '';
+        const systemPrompt = options.systemPrompt || options.profile.systemInstruction || '';
         const userInstructionBlock = options.customInstructions || '';
 
-        onLog?.(`Starting ${type} job for ${total} bookmarks in ${totalBatches} batches.`);
+        onLog?.(`Starting ${type} job for ${total} items in ${totalBatches} batches.`);
 
-        // Create a local worker manager for this job to ensure isolation
-        const localManager = new WorkerManager((msg) => {
-            if (msg.type === 'log' && msg.log) {
-                onLog?.(msg.log.message);
-            }
-        });
+        const maxConcurrent = options.processingMode === 'sequential' 
+            ? 1 
+            : WorkerManager.getMaxWorkers();
 
-        const maxConcurrent = WorkerManager.getMaxWorkers();
         const batches: Bookmark[][] = [];
-        for (let i = 0; i < bookmarks.length; i += batchSize) {
-            batches.push(bookmarks.slice(i, i + batchSize));
+        if (isMapFolders) {
+            batches.push([]);
+        } else {
+            for (let i = 0; i < bookmarks.length; i += batchSize) {
+                batches.push(bookmarks.slice(i, i + batchSize));
+            }
         }
 
         return new Promise((resolve, reject) => {
             let batchIndex = 0;
             let completedBatches = 0;
+            let isSettled = false;
 
-            const dispatchNext = () => {
-                while (localManager.getWorkerCount() < maxConcurrent && batchIndex < totalBatches) {
-                    const currentBatchIndex = batchIndex++;
-                    const worker = localManager.createWorker();
-                    
-                    const workerData = {
-                        batch: batches[currentBatchIndex],
-                        batchIndex: currentBatchIndex,
-                        systemPrompt,
-                        userInstructionBlock,
-                        apiConfigs: options.apiConfigs,
-                        maxRetries: 3,
-                        currentTree: options.currentTree,
-                        taskType: this.mapJobTypeToTaskType(type),
-                        activeProfile: options.profile,
-                        promptModifiers: options.modifiers
-                    };
+            const localManager = new WorkerManager((message: WorkerMessage) => {
+                if (isSettled) return;
 
-                    localManager.dispatchBatch(worker, workerData as any);
-                }
-            };
-
-            // Override handleMessage for this specific execution
-            (localManager as any).handleMessage = (message: WorkerMessage) => {
                 if (message.type === 'batch_result') {
-                    const results = message.data as T[];
+                    const results = (message.data || []) as T[];
                     allResults = [...allResults, ...results];
                     
                     if (message.usage) {
@@ -131,7 +142,10 @@ export class AIOrchestrator implements IAIOrchestrator {
                     }
 
                     completedBatches++;
-                    processed += batches[message.batchIndex!].length;
+                    const batchItemsCount = isMapFolders 
+                        ? total 
+                        : (batches[message.batchIndex!] ? batches[message.batchIndex!].length : 0);
+                    processed += batchItemsCount;
                     
                     onProgress?.({
                         total,
@@ -141,23 +155,57 @@ export class AIOrchestrator implements IAIOrchestrator {
                         status: `Processed batch ${message.batchIndex! + 1}/${totalBatches}`
                     });
 
-                    // Remove worker and dispatch next
-                    // Note: localManager.removeWorker terminates it
-                    // Find worker that sent this message - simplified for this implementation
-                    // In real implementation, handleMessage would need worker context or IDs
-                    
-                    if (completedBatches === totalBatches) {
-                        localManager.terminateAll();
+                    if (completedBatches >= totalBatches) {
+                        isSettled = true;
+                        cleanup();
                         resolve({ data: allResults, usage: totalUsage });
                     } else {
                         dispatchNext();
                     }
                 } else if (message.type === 'batch_error') {
+                    isSettled = true;
                     onLog?.(`Error in batch ${message.batchIndex}: ${message.error}`);
-                    localManager.terminateAll();
-                    reject(new Error(message.error || 'AI Batch Processing Failed'));
+                    cleanup();
+                    const err: any = new Error(message.error || 'AI Batch Processing Failed');
+                    err.partialResults = allResults;
+                    err.usage = totalUsage;
+                    reject(err);
                 } else if (message.type === 'log' && message.log) {
                     onLog?.(message.log.message);
+                }
+            });
+
+            this.activeManagers.add(localManager);
+
+            const cleanup = () => {
+                localManager.terminateAll();
+                this.activeManagers.delete(localManager);
+            };
+
+            const dispatchNext = () => {
+                if (isSettled) return;
+                while (localManager.getWorkerCount() < maxConcurrent && batchIndex < totalBatches) {
+                    const currentBatchIndex = batchIndex++;
+                    const worker = localManager.createWorker();
+                    
+                    const workerData: WorkerBatchData = {
+                        batch: batches[currentBatchIndex] || [],
+                        batchIndex: currentBatchIndex,
+                        systemPrompt,
+                        userInstructionBlock,
+                        apiConfigs: options.apiConfigs,
+                        maxRetries: options.maxRetries ?? 3,
+                        currentTree: options.currentTree,
+                        taskType: this.mapJobTypeToTaskType(type),
+                        activeProfile: options.profile,
+                        promptModifiers: options.modifiers,
+                        uniqueTags: options.uniqueTags || [],
+                        tagCount: options.tagCount,
+                        tagLanguage: options.tagLanguage,
+                        userHistory: options.userHistory
+                    };
+
+                    localManager.dispatchBatch(worker, workerData);
                 }
             };
 
@@ -165,16 +213,12 @@ export class AIOrchestrator implements IAIOrchestrator {
         });
     }
 
-    private mapJobTypeToTaskType(type: AIJobType): string {
+    private mapJobTypeToTaskType(type: AIJobType): 'categorize' | 'extract_tags' | 'map_tags_to_tree' {
         switch (type) {
             case 'categorize': return 'categorize';
             case 'extract_tags': return 'extract_tags';
             case 'map_folders': return 'map_tags_to_tree';
             default: return 'categorize';
         }
-    }
-
-    terminate(): void {
-        this.workerManager.terminateAll();
     }
 }

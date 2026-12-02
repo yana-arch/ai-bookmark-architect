@@ -32,7 +32,7 @@ export async function testCategorize(
     currentTree: Folder[]
 ): Promise<{ categorized: CategorizedBookmark[], usage: any, rawText: string }> {
     const availableConfigs = apiConfigs.filter(c => c.status === 'active');
-    if (availableConfigs.length === 0) throw new Error('Không có cấu hình API nào đang hoạt động.');
+    if (availableConfigs.length === 0) throw new Error('No active API configuration available.');
 
     // Pick first active for test
     const config = availableConfigs[0];

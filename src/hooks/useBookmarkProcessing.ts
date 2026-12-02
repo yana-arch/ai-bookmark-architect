@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { getFullTreeContext } from '@/src/utils/promptUtils';
-import { arrayToTree, removeEmptyFolders } from '@/src/utils/treeUtils';
+import { arrayToTree, removeEmptyFolders, distributeBookmarksByTagSchema } from '@/src/utils/treeUtils';
+import type { TagFolderSchema } from '@/src/utils/aiUtils';
 import { perfMonitor } from '@/src/performance';
 import { systemRepo } from '@/src/db/repositories/system';
 import { AIOrchestrator } from '@/src/services/aiOrchestrator';
@@ -74,10 +75,12 @@ export const useBookmarkProcessing = ({
     const latestBookmarksRef = useRef<Bookmark[]>(bookmarks);
     const latestFoldersRef = useRef<(Folder | Bookmark)[]>(folders);
     const latestApiConfigsRef = useRef<ApiConfig[]>(apiConfigs);
+    const latestUserHistoryRef = useRef<UserCorrection[]>(userHistory);
 
     useEffect(() => { latestBookmarksRef.current = bookmarks; }, [bookmarks]);
     useEffect(() => { latestFoldersRef.current = folders; }, [folders]);
     useEffect(() => { latestApiConfigsRef.current = apiConfigs; }, [apiConfigs]);
+    useEffect(() => { latestUserHistoryRef.current = userHistory; }, [userHistory]);
 
     // Cleanup orchestrator on unmount
     useEffect(() => {
@@ -100,7 +103,7 @@ export const useBookmarkProcessing = ({
             console.error('Failed to save log', e);
         }
 
-        if (type === 'error' || (type === 'info' && title.includes('Hoàn tất'))) {
+        if (type === 'error' || type === 'success' || (type === 'info' && (title.includes('Hoàn tất') || title.toLowerCase().includes('complete')))) {
             onNotificationsAdd({
                 id: newLog.id,
                 message: `${newLog.title}: ${typeof newLog.content === 'string' ? newLog.content.substring(0, 100) : ''}...`,
@@ -140,7 +143,7 @@ export const useBookmarkProcessing = ({
 
         if (immediate) runUpdate();
         else updateTimerRef.current = setTimeout(runUpdate, 2000);
-    }, [onFoldersUpdate, processedBookmarks]);
+    }, [onFoldersUpdate]);
 
     const startProcessing = useCallback(async (
         initialProcessed: CategorizedBookmark[],
@@ -149,9 +152,15 @@ export const useBookmarkProcessing = ({
     ) => {
         const availableKeys = latestApiConfigsRef.current.filter(c => c.status === 'active');
         if (availableKeys.length === 0 || !activeProfile) {
-            const errorMsg = 'Cấu hình AI không hợp lệ hoặc không có API key nào đang hoạt động.';
+            const errorMsg = 'No active AI provider configured or invalid AI profile. Please activate an API key in Settings.';
             setErrorDetails(errorMsg);
-            addDetailedLog('error', 'Cấu hình lỗi', errorMsg);
+            addDetailedLog('error', 'Configuration Error', errorMsg);
+            onNotificationsAdd({
+                id: `err-${Date.now()}`,
+                message: errorMsg,
+                type: 'error'
+            });
+            if (onProcessingComplete) onProcessingComplete(true);
             return false;
         }
 
@@ -166,88 +175,236 @@ export const useBookmarkProcessing = ({
             const currentProcessed = [...initialProcessed];
             const processedUrls = new Set(currentProcessed.map(b => b.url));
             const bookmarksToProcess = sourceBookmarks.filter(bm => !processedUrls.has(bm.url));
-            
-            try {
-                const result = await orchestrator.execute({
-                    type: tagDrivenMode ? 'extract_tags' : 'categorize',
-                    bookmarks: bookmarksToProcess,
-                    options: {
-                        batchSize,
-                        profile: activeProfile,
-                        apiConfigs: availableKeys,
-                        modifiers: promptModifiers,
-                        currentTree: getFullTreeContext(currentFolders),
-                        customInstructions
-                    },
-                    onProgress: (p) => {
-                        setProgress({ current: p.processed, total: p.total });
-                    },
-                    onLog: (msg) => setLogs(prev => [...prev, msg]),
-                });
 
+            const combinedSystemPrompt = [activeProfile.systemInstruction, systemPrompt].filter(Boolean).join('\n\n');
+
+            try {
                 if (tagDrivenMode) {
-                    // Phase 2: Tag-driven mapping
-                    // For now, assume result.data is CategorizedBookmark[] for simplicity in this refactor
-                    // In real tag-driven mode, we would call execute('map_folders') next.
+                    // Tag-Driven 2-Phase Mode
+                    const bookmarksWithExistingTags = bookmarksToProcess.filter(bm => bm.tags && bm.tags.length > 0);
+                    const bookmarksNeedingTagging = bookmarksToProcess.filter(bm => !bm.tags || bm.tags.length === 0);
+                    let allTaggedBookmarks: Bookmark[] = [...bookmarksWithExistingTags];
+
+                    if (bookmarksNeedingTagging.length > 0) {
+                        setLogs(prev => [...prev, `[Phase 1] Extracting tags for ${bookmarksNeedingTagging.length} bookmarks...`]);
+                        const tagResult = await orchestrator.execute<{ url: string; tags: string[] }>({
+                            type: 'extract_tags',
+                            bookmarks: bookmarksNeedingTagging,
+                            options: {
+                                batchSize,
+                                profile: activeProfile,
+                                apiConfigs: availableKeys,
+                                modifiers: promptModifiers,
+                                currentTree: getFullTreeContext(currentFolders),
+                                customInstructions,
+                                systemPrompt: combinedSystemPrompt,
+                                maxRetries,
+                                processingMode,
+                                tagCount,
+                                tagLanguage,
+                                userHistory: latestUserHistoryRef.current
+                            },
+                            onProgress: (p) => {
+                                setProgress({ current: p.processed, total: p.total });
+                            },
+                            onLog: (msg) => setLogs(prev => [...prev, msg])
+                        });
+
+                        setSessionTokenUsage(prev => ({
+                            promptTokens: prev.promptTokens + tagResult.usage.promptTokens,
+                            completionTokens: prev.completionTokens + tagResult.usage.completionTokens,
+                            totalTokens: prev.totalTokens + tagResult.usage.totalTokens
+                        }));
+
+                        const tagsByUrl = new Map<string, string[]>();
+                        tagResult.data.forEach(item => {
+                            if (item && item.url && item.tags) {
+                                tagsByUrl.set(item.url, item.tags);
+                            }
+                        });
+
+                        const taggedNeeding = bookmarksNeedingTagging.map(bm => ({
+                            ...bm,
+                            tags: tagsByUrl.get(bm.url) || bm.tags || []
+                        }));
+
+                        allTaggedBookmarks = [...bookmarksWithExistingTags, ...taggedNeeding];
+                    }
+
+                    // Phase 2: Map tags to tree
+                    const tagSet = new Set<string>();
+                    allTaggedBookmarks.forEach(bm => {
+                        bm.tags?.forEach(t => {
+                            if (t && t.trim()) tagSet.add(t.trim());
+                        });
+                    });
+                    const uniqueTags = Array.from(tagSet).slice(0, 600);
+                    setLogs(prev => [...prev, `[Phase 2] Mapping ${uniqueTags.length} unique tags into folder taxonomy...`]);
+
+                    const schemaResult = await orchestrator.execute<TagFolderSchema>({
+                        type: 'map_folders',
+                        bookmarks: [],
+                        options: {
+                            batchSize: 1,
+                            profile: activeProfile,
+                            apiConfigs: availableKeys,
+                            modifiers: promptModifiers,
+                            currentTree: getFullTreeContext(currentFolders),
+                            customInstructions,
+                            systemPrompt: combinedSystemPrompt,
+                            uniqueTags,
+                            maxRetries,
+                            processingMode: 'sequential',
+                            tagLanguage,
+                            userHistory: latestUserHistoryRef.current
+                        },
+                        onProgress: (p) => {
+                            setProgress({ current: p.processed, total: p.total });
+                        },
+                        onLog: (msg) => setLogs(prev => [...prev, msg])
+                    });
+
+                    setSessionTokenUsage(prev => ({
+                        promptTokens: prev.promptTokens + schemaResult.usage.promptTokens,
+                        completionTokens: prev.completionTokens + schemaResult.usage.completionTokens,
+                        totalTokens: prev.totalTokens + schemaResult.usage.totalTokens
+                    }));
+
+                    const distributed = distributeBookmarksByTagSchema(allTaggedBookmarks, schemaResult.data);
+                    const results: CategorizedBookmark[] = distributed.map(bm => ({
+                        ...bm,
+                        path: bm.path || [],
+                        tags: bm.tags || [],
+                        confidence: (bm as CategorizedBookmark).confidence ?? 85
+                    }));
+
+                    setProcessedBookmarksWithRef(prev => [...prev, ...results]);
+                    updateFolderTree(results, autoCleanupEmptyFolders, true);
+                    setIsProcessing(false);
+                    addDetailedLog('success', 'Processing Complete', `Successfully categorized ${results.length} bookmarks via tag schema.`);
+                    if (onProcessingComplete) onProcessingComplete(false);
+                    return true;
+                } else {
+                    // Direct Categorization Mode
+                    const result = await orchestrator.execute<CategorizedBookmark>({
+                        type: 'categorize',
+                        bookmarks: bookmarksToProcess,
+                        options: {
+                            batchSize,
+                            profile: activeProfile,
+                            apiConfigs: availableKeys,
+                            modifiers: promptModifiers,
+                            currentTree: getFullTreeContext(currentFolders),
+                            customInstructions,
+                            systemPrompt: combinedSystemPrompt,
+                            maxRetries,
+                            processingMode,
+                            tagCount,
+                            tagLanguage,
+                            userHistory: latestUserHistoryRef.current
+                        },
+                        onProgress: (p) => {
+                            setProgress({ current: p.processed, total: p.total });
+                        },
+                        onLog: (msg) => setLogs(prev => [...prev, msg])
+                    });
+
+                    const results = result.data;
+                    setProcessedBookmarksWithRef(prev => [...prev, ...results]);
+                    updateFolderTree(results, autoCleanupEmptyFolders, true);
+                    
+                    setSessionTokenUsage(prev => ({
+                        promptTokens: prev.promptTokens + result.usage.promptTokens,
+                        completionTokens: prev.completionTokens + result.usage.completionTokens,
+                        totalTokens: prev.totalTokens + result.usage.totalTokens
+                    }));
+
+                    setIsProcessing(false);
+                    addDetailedLog('success', 'Processing Complete', `Successfully categorized ${results.length} bookmarks.`);
+                    if (onProcessingComplete) onProcessingComplete(false);
+                    return true;
                 }
 
-                const results = result.data as CategorizedBookmark[];
-                setProcessedBookmarksWithRef(prev => [...prev, ...results]);
-                updateFolderTree(results, autoCleanupEmptyFolders, true);
-                
-                setSessionTokenUsage(prev => ({
-                    promptTokens: prev.promptTokens + result.usage.promptTokens,
-                    completionTokens: prev.completionTokens + result.usage.completionTokens,
-                    totalTokens: prev.totalTokens + result.usage.totalTokens
-                }));
-
-                setIsProcessing(false);
-                addDetailedLog('success', 'Hoàn tất xử lý', `Đã phân loại thành công ${results.length} bookmarks.`);
-                if (onProcessingComplete) onProcessingComplete(false);
-                return true;
-
             } catch (error: any) {
+                if (error.partialResults && error.partialResults.length > 0) {
+                    const partials = error.partialResults as CategorizedBookmark[];
+                    setProcessedBookmarksWithRef(prev => [...prev, ...partials]);
+                    updateFolderTree(partials, autoCleanupEmptyFolders, true);
+                }
+                if (error.usage) {
+                    setSessionTokenUsage(prev => ({
+                        promptTokens: prev.promptTokens + error.usage.promptTokens,
+                        completionTokens: prev.completionTokens + error.usage.completionTokens,
+                        totalTokens: prev.totalTokens + error.usage.totalTokens
+                    }));
+                }
                 setErrorDetails(error.message);
-                addDetailedLog('error', 'Lỗi xử lý', error.message);
+                addDetailedLog('error', 'Processing Error', error.message);
                 setIsProcessing(false);
                 if (onProcessingComplete) onProcessingComplete(true);
                 return false;
             }
         });
-    }, [batchSize, tagDrivenMode, tagCount, tagLanguage, promptModifiers, customInstructions, onFoldersUpdate, addDetailedLog, onProcessingComplete, autoCleanupEmptyFolders, activeProfile, orchestrator, updateFolderTree]);
+    }, [
+        batchSize,
+        maxRetries,
+        processingMode,
+        tagDrivenMode,
+        tagCount,
+        tagLanguage,
+        promptModifiers,
+        systemPrompt,
+        customInstructions,
+        addDetailedLog,
+        onNotificationsAdd,
+        onProcessingComplete,
+        autoCleanupEmptyFolders,
+        activeProfile,
+        orchestrator,
+        setProcessedBookmarksWithRef,
+        updateFolderTree
+    ]);
 
     const stopProcessing = useCallback(() => {
         stopProcessingRef.current = true;
-        orchestrator.terminate();
-        setLogs(prev => [...prev, 'Đang dừng xử lý...']);
+        orchestrator.cancel();
+        setLogs(prev => [...prev, 'Stopping processing gracefully...']);
     }, [orchestrator]);
 
     const forceStop = useCallback(() => {
         orchestrator.terminate();
         stopProcessingRef.current = true;
         addDetailedLog('info', 'Force stop initiated', 'All workers terminated immediately');
-        setLogs(prev => [...prev, 'Đã dừng xử lý bắt buộc']);
-        setErrorDetails('Xử lý đã được dừng bắt buộc.');
+        setLogs(prev => [...prev, 'Processing forcefully stopped']);
+        setErrorDetails('Processing was forcefully stopped.');
         setIsProcessing(false);
-    }, [orchestrator, addDetailedLog]);
+        if (onProcessingComplete) onProcessingComplete(true);
+    }, [orchestrator, addDetailedLog, onProcessingComplete]);
 
     const resetProcessingState = useCallback(() => {
-        setIsProcessing(false);
+        setProcessedBookmarksWithRef([]);
         setProgress({ current: 0, total: 0 });
         setLogs([]);
-        setDetailedLogs([]);
         setErrorDetails(null);
-        setProcessedBookmarksWithRef([]);
         setSessionTokenUsage({ promptTokens: 0, completionTokens: 0, totalTokens: 0 });
-    }, []);
-
-    const process = useCallback((overrideBookmarks?: Bookmark[]) => {
-        return startProcessing([], latestFoldersRef.current, overrideBookmarks);
-    }, [startProcessing]);
+    }, [setProcessedBookmarksWithRef]);
 
     return {
-        isProcessing, progress, logs, detailedLogs, errorDetails, sessionTokenUsage, processedBookmarks,
-        process, startProcessing, stopProcessing, forceStop, resetProcessingState,
-        setLogs, setDetailedLogs, setErrorDetails, setSessionTokenUsage, setProcessedBookmarks: setProcessedBookmarksWithRef, addDetailedLog
+        isProcessing,
+        progress,
+        logs,
+        detailedLogs,
+        errorDetails,
+        processedBookmarks,
+        sessionTokenUsage,
+        startProcessing,
+        stopProcessing,
+        forceStop,
+        resetProcessingState,
+        setProcessedBookmarks: setProcessedBookmarksWithRef,
+        setLogs,
+        setErrorDetails,
+        setDetailedLogs,
+        updateFolderTree
     };
 };

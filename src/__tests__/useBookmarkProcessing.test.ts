@@ -2,25 +2,25 @@ import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useBookmarkProcessing } from '@/src/hooks/useBookmarkProcessing';
 
-// Mock the services
 vi.mock('../services/processing/workerManager', () => ({
     WorkerManager: vi.fn().mockImplementation(() => ({
         terminateAll: vi.fn(),
         createWorker: vi.fn(),
         removeWorker: vi.fn(),
-        dispatchBatch: vi.fn()
+        dispatchBatch: vi.fn(),
+        getWorkerCount: vi.fn().mockReturnValue(0),
+        getActiveBatchCount: vi.fn().mockReturnValue(0)
     }))
 }));
 
-vi.mock('../services/processing/tagDrivenProcessor', () => ({
-    TagDrivenProcessor: vi.fn().mockImplementation(() => ({
-        process: vi.fn()
-    }))
-}));
-
-vi.mock('../services/processing/standardProcessor', () => ({
-    StandardProcessor: vi.fn().mockImplementation(() => ({
-        process: vi.fn()
+vi.mock('../services/aiOrchestrator', () => ({
+    AIOrchestrator: vi.fn().mockImplementation(() => ({
+        execute: vi.fn().mockResolvedValue({
+            data: [],
+            usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 }
+        }),
+        cancel: vi.fn(),
+        terminate: vi.fn()
     }))
 }));
 
@@ -42,7 +42,7 @@ describe('useBookmarkProcessing hook', () => {
         onNotificationsAdd: vi.fn(),
         onProcessingComplete: vi.fn(),
         autoCleanupEmptyFolders: false,
-        activeProfile: null,
+        activeProfile: { id: 'p1', name: 'Default', systemInstruction: 'Test' },
         userHistory: []
     };
 

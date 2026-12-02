@@ -6,7 +6,7 @@ import { perfMonitor } from '@/src/performance';
 
 interface OrchestrationProps {
     processedBookmarks: CategorizedBookmark[];
-    startProcessing: (initialProcessed: CategorizedBookmark[], currentFolders: any[], overrideBookmarks?: Bookmark[]) => void;
+    startProcessing: (initialProcessed: CategorizedBookmark[], currentFolders: any[], overrideBookmarks?: Bookmark[]) => Promise<boolean>;
     resetProcessingState: () => void;
     setLogs: (updater: (prev: string[]) => string[]) => void;
     setSelectedFolderId: (id: string | null) => void;
@@ -49,16 +49,19 @@ export const useAppOrchestration = ({
                 const reorderedBookmarks = [...classified, ...remaining];
                 setBookmarks(reorderedBookmarks); 
                 bookmarksToProcessList = reorderedBookmarks;
-                setLogs(prev => [...prev, `Smart Classify: Đã tự động phân loại ${classified.length} bookmark.`]);
+                setLogs(prev => [...prev, `Smart Classify: Automatically classified ${classified.length} bookmarks.`]);
             } else {
                 resetProcessingState();
-                setLogs(() => ['Bắt đầu quá trình tái cấu trúc đa luồng...']);
+                setLogs(() => ['Starting multi-threaded AI restructuring...']);
             }
             
             setAppState(AppState.PROCESSING);
         }
 
-        startProcessing(initialProcessed, folders, bookmarksToProcessList);
+        const success = await startProcessing(initialProcessed, folders, bookmarksToProcessList);
+        if (!success) {
+            setAppState(folders.length > 0 ? AppState.STRUCTURED : AppState.LOADED);
+        }
     }, [processedBookmarks, folders, applySmartClassify, bookmarks, smartClassifyRules, sessionRules, setBookmarks, setLogs, resetProcessingState, setAppState, startProcessing]);
 
     const handleApplyChanges = useCallback(async () => {
@@ -82,10 +85,11 @@ export const useAppOrchestration = ({
 
     const handleDiscardChanges = useCallback(() => {
         setFolders(foldersSnapshot);
-        setAppState(AppState.LOADED);
+        setAppState(foldersSnapshot.length > 0 ? AppState.STRUCTURED : AppState.LOADED);
         setSessionRules([]);
         resetProcessingState();
-    }, [setFolders, foldersSnapshot, setAppState, setSessionRules, resetProcessingState]);
+        setSelectedFolderId('root');
+    }, [setFolders, foldersSnapshot, setAppState, setSessionRules, resetProcessingState, setSelectedFolderId]);
     
     const handleContinueRestructuring = useCallback(() => {
         handleStartRestructuring(true);
@@ -95,7 +99,7 @@ export const useAppOrchestration = ({
         const missingBookmarks = bookmarks.filter(bm => !bm.path || bm.path.length === 0);
         
         if (missingBookmarks.length === 0) {
-            setLogs(prev => [...prev, 'Không tìm thấy bookmark nào ở thư mục gốc cần xử lý.']);
+            setLogs(prev => [...prev, 'No root bookmarks found to organize.']);
             return;
         }
 
@@ -109,10 +113,10 @@ export const useAppOrchestration = ({
         if (classified.length > 0) {
             initialProcessed = classified;
             overrideBookmarks = [...classified, ...remaining];
-            setLogs(prev => [...prev, `Smart Classify: Đã tự động phân loại ${classified.length} bookmark ở root.`]);
+            setLogs(prev => [...prev, `Smart Classify: Automatically classified ${classified.length} root bookmarks.`]);
         } else {
-            const modeText = tagDrivenMode ? 'chế độ Tag-driven' : 'gom batch';
-            setLogs(prev => [...prev, `Phát hiện ${missingBookmarks.length} bookmark ở thư mục gốc. Bắt đầu xử lý theo ${modeText}...`]);
+            const modeText = tagDrivenMode ? 'Tag-driven semantic pipeline' : 'Standard batch mode';
+            setLogs(prev => [...prev, `Found ${missingBookmarks.length} root bookmarks. Processing via ${modeText}...`]);
         }
         
         setAppState(AppState.PROCESSING);

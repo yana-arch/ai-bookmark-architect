@@ -1,4 +1,4 @@
-import { type ApiConfig, type AIProfile, type PromptModifiers, type UserCorrection, type Bookmark, type Folder } from '@/types';
+import { type ApiConfig, type AIProfile, type PromptModifiers, type UserCorrection, type Bookmark } from '@/types';
 
 export interface WorkerMessage {
     type: 'log' | 'detailed_log' | 'batch_result' | 'batch_error';
@@ -17,7 +17,7 @@ export interface WorkerBatchData {
     apiConfigs: ApiConfig[];
     maxRetries: number;
     currentTree?: any[];
-    taskType?: 'extract_tags' | 'map_tags_to_tree';
+    taskType?: 'categorize' | 'extract_tags' | 'map_tags_to_tree';
     uniqueTags?: string[];
     tagCount?: number;
     tagLanguage?: string;
@@ -30,15 +30,15 @@ export class WorkerManager {
     private workers: Worker[] = [];
     private activeBatchIndices: Set<number> = new Set();
     private workerActiveBatches: Map<Worker, number> = new Map();
-    private onMessage: (message: WorkerMessage) => void;
+    private onMessage: (message: WorkerMessage, worker?: Worker) => void;
 
-    constructor(onMessage: (message: WorkerMessage) => void) {
+    constructor(onMessage: (message: WorkerMessage, worker?: Worker) => void) {
         this.onMessage = onMessage;
     }
 
     createWorker(): Worker {
         const worker = new Worker(new URL('../../aiWorker.ts', import.meta.url), { type: 'module' });
-        worker.addEventListener('message', (e) => this.handleMessage(e.data));
+        worker.addEventListener('message', (e) => this.handleMessage(e.data, worker));
         
         worker.addEventListener('error', (e) => {
             console.error('Worker error:', e);
@@ -47,7 +47,7 @@ export class WorkerManager {
                 type: 'batch_error',
                 error: `Worker error: ${e.message || 'Unknown error'}`,
                 batchIndex
-            });
+            }, worker);
         });
 
         worker.addEventListener('messageerror', (e) => {
@@ -57,24 +57,30 @@ export class WorkerManager {
                 type: 'batch_error',
                 error: 'Worker message serialization error',
                 batchIndex
-            });
+            }, worker);
         });
 
         this.workers.push(worker);
         return worker;
     }
 
-    private handleMessage(message: WorkerMessage) {
+    private handleMessage(message: WorkerMessage, worker?: Worker) {
+        let associatedWorker = worker;
         if (message.type === 'batch_result' || message.type === 'batch_error') {
             if (message.batchIndex !== undefined) {
                 this.activeBatchIndices.delete(message.batchIndex);
-                // Clean up worker association mapping
-                for (const [w, bIdx] of this.workerActiveBatches.entries()) {
-                    if (bIdx === message.batchIndex) {
-                        this.workerActiveBatches.delete(w);
-                        break;
+                if (!associatedWorker) {
+                    for (const [w, bIdx] of this.workerActiveBatches.entries()) {
+                        if (bIdx === message.batchIndex) {
+                            associatedWorker = w;
+                            break;
+                        }
                     }
                 }
+            }
+
+            if (associatedWorker) {
+                this.removeWorker(associatedWorker);
             }
         }
         this.onMessage(message);
@@ -96,12 +102,15 @@ export class WorkerManager {
             this.activeBatchIndices.delete(batchIndex);
             this.workerActiveBatches.delete(worker);
         }
+        this.removeWorker(worker);
     }
 
     cancelAll() {
         this.workers.forEach(worker => {
             worker.postMessage({ type: 'cancel' });
+            worker.terminate();
         });
+        this.workers = [];
         this.activeBatchIndices.clear();
         this.workerActiveBatches.clear();
     }
