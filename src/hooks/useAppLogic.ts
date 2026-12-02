@@ -81,15 +81,15 @@ export const useAppLogic = () => {
 
     // View logic
     const selectedFolder = selectedFolderId === 'root'
-        ? { id: 'root', name: 'Tất cả Bookmarks', children: [], parentId: null }
+        ? { id: 'root', name: 'All Bookmarks', children: [], parentId: null }
         : findFolder(folders, selectedFolderId);
 
     const displayedBookmarks = selectedFolderId === 'root' ? bookmarks : getBookmarksInFolder(selectedFolder);
     const bookmarksToDisplay = search.isSearching ? search.filteredBookmarks : displayedBookmarks;
 
     const listTitle = search.isSearching
-        ? `Kết quả tìm kiếm cho "${search.searchQuery}"`
-        : (selectedFolder?.name || 'Tất cả Bookmarks');
+        ? `Search results for "${search.searchQuery}"`
+        : (selectedFolder?.name || 'All Bookmarks');
 
     return {
         context,

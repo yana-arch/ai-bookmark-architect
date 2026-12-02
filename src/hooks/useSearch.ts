@@ -13,10 +13,12 @@ export const useSearch = (bookmarks: Bookmark[]) => {
                 return;
             }
 
-            const lowercasedQuery = searchQuery.toLowerCase();
+            const lowercasedQuery = searchQuery.toLowerCase().trim();
             const results = bookmarks.filter(bm =>
                 bm.title.toLowerCase().includes(lowercasedQuery) ||
-                bm.url.toLowerCase().includes(lowercasedQuery)
+                bm.url.toLowerCase().includes(lowercasedQuery) ||
+                (bm.tags && bm.tags.some(tag => tag.toLowerCase().includes(lowercasedQuery))) ||
+                (bm.path && bm.path.some(folder => folder.toLowerCase().includes(lowercasedQuery)))
             );
 
             if (isMounted) {

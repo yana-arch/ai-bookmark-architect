@@ -89,6 +89,16 @@ export const getFolders = async (): Promise<(Folder | Bookmark)[] | undefined> =
     return db.get(FOLDERS_STORE, 'folderTree');
 };
 
+export const clearLibraryData = async (): Promise<void> => {
+    const db = await initDB();
+    const stores = [
+        BOOKMARKS_STORE, FOLDERS_STORE, USER_CORRECTIONS_STORE
+    ];
+    const tx = db.transaction(stores, 'readwrite');
+    await Promise.all(stores.map(s => tx.objectStore(s).clear()));
+    await tx.done;
+};
+
 export const clearAllData = async (): Promise<void> => {
     const db = await initDB();
     // Note: Do NOT add DB_CONNECTIONS_STORE here to preserve connection configs during clear.

@@ -4,6 +4,7 @@ import {
     oauthTokenStore,
     dbConnectionStore,
     clearAllData,
+    clearLibraryData,
     saveAnalyticsData,
     getAnalyticsData,
 } from '../local';
@@ -63,6 +64,13 @@ export class SystemRepository {
 
     async getAnalytics(): Promise<AnalyticsData | undefined> {
         return getAnalyticsData();
+    }
+
+    /**
+     * Clears only bookmarks, folders, and corrections while preserving user configs, API keys, AI profiles, and templates.
+     */
+    async clearLibrary(): Promise<void> {
+        await clearLibraryData();
     }
 
     /**

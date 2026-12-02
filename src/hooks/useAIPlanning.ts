@@ -38,11 +38,11 @@ export const useAIPlanning = (
     const generateStructureSuggestion = async (source: 'tags' | 'domains') => {
         setIsPlanning(true);
         setAppState(AppState.PLANNING);
-        setLogs(prev => [...prev, `Đang phân tích ${source === 'tags' ? 'tag' : 'link gốc'} để gợi ý cấu trúc...`]);
+        setLogs(prev => [...prev, `Analyzing ${source === 'tags' ? 'tags' : 'source URLs'} to suggest taxonomy structure...`]);
 
         try {
             const availableKeys = apiConfigs.filter(c => c.status === 'active');
-            if (availableKeys.length === 0) throw new Error('Chưa có API key hoạt động.');
+            if (availableKeys.length === 0) throw new Error('No active API key available.');
 
             let inputData = '';
             if (source === 'tags') {
@@ -55,14 +55,14 @@ export const useAIPlanning = (
                 inputData = Array.from(domains).slice(0, 100).join('\n'); // Limit to first 100 unique links for context
             }
 
-            const userPrompt = `Dựa trên danh sách ${source === 'tags' ? 'tag' : 'link'} sau đây, hãy tạo một cấu trúc thư mục logic:\n\n${inputData}`;
+            const userPrompt = `Based on the following list of ${source === 'tags' ? 'tags' : 'links'}, create a logical folder structure:\n\n${inputData}`;
             const currentKey = availableKeys[0]; // Use first active key
-            setLogs(prev => [...prev, `Sử dụng cấu hình: ${currentKey.name} (${currentKey.provider})`]);
+            setLogs(prev => [...prev, `Using configuration: ${currentKey.name} (${currentKey.provider})`]);
             let content = '';
 
             // Check if model is an embedding model
             if (currentKey.model && currentKey.model.toLowerCase().includes('embed')) {
-                throw new Error(`Model "${currentKey.model}" là model nhúng (embedding), không hỗ trợ chat/completions. Vui lòng chọn model khác (ví dụ: gemini-2.5-flash, gpt-4o, claude-3...).`);
+                throw new Error(`Model "${currentKey.model}" is an embedding model and does not support chat/completions. Please select another model (e.g., gemini-2.5-flash, gpt-4o, claude-3...).`);
             }
 
             if (currentKey.provider === 'gemini') {
@@ -150,7 +150,7 @@ export const useAIPlanning = (
                 const data = await result.json();
                 content = data.choices[0].message.content;
             } else {
-                throw new Error(`Provider không được hỗ trợ cho lập kế hoạch: ${currentKey.provider}`);
+                throw new Error(`Provider is not supported for planning: ${currentKey.provider}`);
             }
 
             // Parse response - assuming the AI returns { "folders": [...] } or similar
@@ -185,18 +185,18 @@ export const useAIPlanning = (
             // Flatten logic: If AI returned a single root folder that wraps everything, promote its children
             if (Array.isArray(parsed) && parsed.length === 1 && parsed[0].children && parsed[0].children.length > 0) {
                 const rootName = parsed[0].name.toLowerCase();
-                if (rootName === 'root' || rootName === 'tổng hợp' || rootName === 'bookmarks' || rootName === 'thư mục') {
-                    setLogs(prev => [...prev, `Đã tự động loại bỏ thư mục gốc dư thừa: "${parsed[0].name}"`]);
+                if (rootName === 'root' || rootName === 'tổng hợp' || rootName === 'bookmarks' || rootName === 'thư mục' || rootName === 'general') {
+                    setLogs(prev => [...prev, `Automatically pruned redundant root folder: "${parsed[0].name}"`]);
                     parsed = parsed[0].children.map((c: any) => ({ ...c, parentId: null }));
                 }
             }
 
             setProposedStructure(parsed as (Folder | Bookmark)[]);
-            setLogs(prev => [...prev, 'Đã tạo cấu trúc gợi ý thành công.']);
+            setLogs(prev => [...prev, 'Proposed structure created successfully.']);
         } catch (error: any) {
             console.error('Planning Error:', error);
-            setLogs(prev => [...prev, `Lỗi: ${error.message}`]);
-            setErrorDetails(`Không thể tạo gợi ý cấu trúc: ${error.message}`);
+            setLogs(prev => [...prev, `Error: ${error.message}`]);
+            setErrorDetails(`Could not generate structure suggestion: ${error.message}`);
         } finally {
             setIsPlanning(false);
         }
@@ -228,20 +228,23 @@ export const useAIPlanning = (
 
         const planningGuideline = `\n\n**PLANNED STRUCTURE (Prioritize these folders):**\n${folderGuide}\n\n**STRICT CATEGORIZATION RULES:**\n1. Use the folders listed above whenever possible.\n2. If a bookmark has a tag matching one of these folders, put it there.\n3. Only create a NEW folder if the bookmark absolutely does not fit into any of the planned categories.`;
 
-        setSystemPrompt(prev => prev + planningGuideline);
+        setSystemPrompt(prev => {
+            const cleaned = prev.replace(/\n\n\*\*PLANNED STRUCTURE[\s\S]*?(?=\n\n\*\*|$)/g, '').trim();
+            return (cleaned ? cleaned + '\n\n' : '') + planningGuideline.trim();
+        });
 
         // Apply session rules immediately
         if (sessionRules.length > 0) {
             const { classified } = applySmartClassify(bookmarks, sessionRules);
             if (classified.length > 0) {
                 setAllCategorizedBookmarks(prev => [...prev, ...classified]);
-                setLogs(prev => [...prev, `Smart Classify: Đã tự động phân loại ${classified.length} bookmark theo quy tắc tùy chỉnh.`]);
+                setLogs(prev => [...prev, `Smart Classify: Automatically categorized ${classified.length} bookmarks via custom rules.`]);
             }
         }
 
         setAppState(AppState.STRUCTURED);
         setProposedStructure([]);
-        setNotifications(prev => [...prev, { id: 'confirm-struct', message: 'Đã áp dụng cấu trúc và quy tắc mới. AI đã được cập nhật chỉ dẫn theo sơ đồ này.', type: 'success' }]);
+        setNotifications(prev => [...prev, { id: 'confirm-struct', message: 'Applied new structure and taxonomy guidelines.', type: 'success' }]);
     };
 
     return {

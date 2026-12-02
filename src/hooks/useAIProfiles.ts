@@ -24,13 +24,13 @@ export const useAIProfiles = (
             setNotifications(prev => [...prev, {
                 id: Date.now().toString(),
                 type: 'success',
-                message: `Đã lưu cấu hình AI: ${profile.name}`
+                message: `Saved AI profile: ${profile.name}`
             }]);
         } catch (error: any) {
             setNotifications(prev => [...prev, {
                 id: Date.now().toString(),
                 type: 'error',
-                message: `Lỗi khi lưu cấu hình AI: ${error.message}`
+                message: `Error saving AI profile: ${error.message}`
             }]);
         }
     }, [setAiProfiles, setNotifications]);
@@ -45,13 +45,13 @@ export const useAIProfiles = (
             setNotifications(prev => [...prev, {
                 id: Date.now().toString(),
                 type: 'success',
-                message: 'Đã xóa cấu hình AI'
+                message: 'Deleted AI profile.'
             }]);
         } catch (error: any) {
             setNotifications(prev => [...prev, {
                 id: Date.now().toString(),
                 type: 'error',
-                message: `Lỗi khi xóa cấu hình AI: ${error.message}`
+                message: `Error deleting AI profile: ${error.message}`
             }]);
         }
     }, [activeProfileId, setAiProfiles, setNotifications]);

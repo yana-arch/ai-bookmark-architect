@@ -289,7 +289,7 @@ export class CachedOperation<T> {
             const cached = await cache.get(key);
             if (cached !== null) {
                 cacheStats.hits++;
-                // Backfill dữ liệu vào các layer cache nhanh hơn đã bị miss
+                // Backfill data into faster cache layers that missed
                 for (const missed of missedCaches) {
                     missed.set(key, cached, cacheTtl).catch(console.error);
                 }

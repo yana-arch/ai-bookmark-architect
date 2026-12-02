@@ -33,7 +33,15 @@ interface DataContextType {
     handleDeleteSmartRule: (id: string) => Promise<void>;
     applySmartClassify: (bookmarksToProcess: Bookmark[], rules: SmartClassifyRule[]) => { classified: CategorizedBookmark[], remaining: Bookmark[] };
     handleClearData: () => Promise<void>;
+    handleFactoryReset: () => Promise<void>;
+    handleAddBookmark: (data: { title: string; url: string; parentId?: string | null; tags?: string[] }) => Promise<Bookmark>;
+    handleUpdateBookmark: (id: string, updates: { title?: string; url?: string; tags?: string[] }) => Promise<void>;
+    handleDeleteBookmarks: (ids: string[]) => Promise<void>;
+    handleBulkMoveBookmarks: (ids: string[], targetFolderId: string | 'root') => Promise<void>;
     handleMoveBookmark: (bookmarkId: string, targetFolderId: string | 'root') => Promise<void>;
+    handleCreateFolder: (name: string, parentId?: string | null) => Promise<void>;
+    handleRenameFolder: (folderId: string, newName: string) => Promise<void>;
+    handleDeleteFolder: (folderId: string) => Promise<void>;
     refreshData: () => Promise<void>;
 }
 
@@ -174,7 +182,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         handleDeleteSmartRule: smartClassify.deleteRule,
         applySmartClassify: smartClassify.applySmartClassify,
         handleClearData: appData.handleClearData,
+        handleFactoryReset: appData.handleFactoryReset,
+        handleAddBookmark: appData.handleAddBookmark,
+        handleUpdateBookmark: appData.handleUpdateBookmark,
+        handleDeleteBookmarks: appData.handleDeleteBookmarks,
+        handleBulkMoveBookmarks: appData.handleBulkMoveBookmarks,
         handleMoveBookmark: appData.handleMoveBookmark,
+        handleCreateFolder: appData.handleCreateFolder,
+        handleRenameFolder: appData.handleRenameFolder,
+        handleDeleteFolder: appData.handleDeleteFolder,
         refreshData: appData.refreshData,
     };
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/src/services/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/src/services/supabaseClient';
 import type { User, Session } from '@supabase/supabase-js';
 
 export const useAuth = () => {
@@ -8,12 +8,24 @@ export const useAuth = () => {
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
+        if (!isSupabaseConfigured) {
+            setIsLoading(false);
+            setUser(null);
+            setSession(null);
+            return;
+        }
+
         // Check active sessions and sets the user
         const initializeAuth = async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            setSession(session);
-            setUser(session?.user ?? null);
-            setIsLoading(false);
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                setSession(session);
+                setUser(session?.user ?? null);
+            } catch (err) {
+                console.error('Failed to get Supabase session:', err);
+            } finally {
+                setIsLoading(false);
+            }
         };
 
         initializeAuth();
@@ -33,16 +45,21 @@ export const useAuth = () => {
     }, []);
 
     const signOut = useCallback(async () => {
+        if (!isSupabaseConfigured) return;
         setIsLoading(true);
-        await supabase.auth.signOut();
-        setIsLoading(false);
+        try {
+            await supabase.auth.signOut();
+        } finally {
+            setIsLoading(false);
+        }
     }, []);
 
     return {
         user,
         session,
         isLoading,
-        isAuthenticated: !!session,
+        isAuthenticated: isSupabaseConfigured && !!session,
+        isConfigured: isSupabaseConfigured,
         signOut
     };
 };

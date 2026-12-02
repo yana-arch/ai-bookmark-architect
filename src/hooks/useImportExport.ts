@@ -4,6 +4,7 @@ import { perfMonitor } from '@/src/performance';
 import { normalizeURL } from '@/src/utils/urlUtils';
 import { parseHTMLBookmarks, parseCSVBookmarks, exportBookmarksToCSV } from '@/src/services/bookmarkParser';
 import { libraryRepo } from '@/src/db/repositories/library';
+import { arrayToTree } from '@/src/utils/treeUtils';
 
 export const useImportExport = (
     bookmarks: Bookmark[],
@@ -88,10 +89,12 @@ export const useImportExport = (
         await perfMonitor.timeAsyncFunction('process_import', async () => {
 
             let combinedBookmarks: Bookmark[] = [];
+            let newFolders: (Folder | Bookmark)[] = [];
+
             if (mode === 'merge') {
                 const urlMap = new Map(bookmarks.map(bm => [normalizeURL(bm.url), bm]));
 
-                // For merge, we want to add new bookmarks AND potentially update existing ones if the new ones have tags
+                // For merge, add new bookmarks and update existing ones if new ones have tags
                 const newBookmarks = previewBookmarks.filter(bm => !urlMap.has(normalizeURL(bm.url)));
                 const existingToUpdate = previewBookmarks.filter(bm => urlMap.has(normalizeURL(bm.url)));
 
@@ -100,7 +103,6 @@ export const useImportExport = (
                     const normalizedUrl = normalizeURL(bm.url);
                     const newInfo = existingToUpdate.find(ni => normalizeURL(ni.url) === normalizedUrl);
                     if (newInfo && newInfo.tags && newInfo.tags.length > 0) {
-                        // Update existing bookmark with new tags if it doesn't have any or merge them
                         const mergedTags = Array.from(new Set([...(bm.tags || []), ...newInfo.tags]));
                         return { ...bm, tags: mergedTags };
                     }
@@ -108,20 +110,30 @@ export const useImportExport = (
                 });
 
                 combinedBookmarks = [...updatedExisting, ...newBookmarks];
+
+                if (folders.length > 0) {
+                    newFolders = arrayToTree(newBookmarks, folders);
+                    await libraryRepo.saveTree(newFolders);
+                    setFolders(newFolders);
+                    setAppState(AppState.STRUCTURED);
+                } else {
+                    setFolders([]);
+                    setAppState(AppState.LOADED);
+                }
             } else { // overwrite
                 combinedBookmarks = previewBookmarks;
+                await libraryRepo.saveTree([]);
+                setFolders([]);
+                setAppState(AppState.LOADED);
             }
 
             await libraryRepo.syncBookmarks(combinedBookmarks);
-            await libraryRepo.saveTree([]); // Clear structure on any import
             setBookmarks(combinedBookmarks);
-            setFolders([]);
-            setAppState(AppState.LOADED);
             setShowImportModal(false);
             setImportFileName('');
             setPreviewBookmarks([]);
         });
-    }, [previewBookmarks, bookmarks, setBookmarks, setFolders, setAppState]);
+    }, [previewBookmarks, bookmarks, folders, setBookmarks, setFolders, setAppState]);
 
     const handleExportBookmarks = useCallback(async (options: ExportOptions) => {
         await perfMonitor.timeAsyncFunction('export_bookmarks', async () => {
@@ -177,6 +189,28 @@ export const useImportExport = (
             let mimeType: string;
             let fileName: string;
 
+            const validUrls = new Set(filteredBookmarks.map(b => b.url));
+            const filterTreeByBookmarks = (items: (Folder | Bookmark)[]): (Folder | Bookmark)[] => {
+                return items.reduce<(Folder | Bookmark)[]>((acc, item) => {
+                    if ('url' in item) {
+                        if (validUrls.has((item as Bookmark).url)) {
+                            acc.push(item);
+                        }
+                    } else {
+                        const folder = item as Folder;
+                        const children = filterTreeByBookmarks(folder.children || []);
+                        if (children.length > 0) {
+                            acc.push({ ...folder, children });
+                        }
+                    }
+                    return acc;
+                }, []);
+            };
+
+            const treeForExport = folders.length > 0 
+                ? filterTreeByBookmarks(folders)
+                : arrayToTree(filteredBookmarks);
+
             if (options.format === 'html') {
                 const buildHtml = (items: (Folder | Bookmark)[], level: number): string => {
                     let html = '';
@@ -198,9 +232,7 @@ export const useImportExport = (
                     return html;
                 };
 
-                // Create folder structure from filtered bookmarks
-                const filteredFolders = folders.length > 0 ? folders : [];
-                const bookmarksHtml = buildHtml(filteredFolders, 1);
+                const bookmarksHtml = buildHtml(treeForExport, 1);
                 content = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <!-- This is an automatically generated file.
      It will be read and overwritten.
@@ -240,8 +272,7 @@ ${bookmarksHtml}</DL><p>`;
                     return md;
                 };
 
-                const filteredFolders = folders.length > 0 ? folders : [];
-                content = buildMarkdown(filteredFolders, 0);
+                content = buildMarkdown(treeForExport, 0);
                 mimeType = 'text/markdown';
                 fileName = 'bookmarks_export.md';
             } else {
@@ -276,17 +307,11 @@ ${bookmarksHtml}</DL><p>`;
                     status: 'completed' as const,
                 };
 
-                await supabaseKeyBackupService.uploadBackup(key, { bookmarks, folders: folders as Folder[] }, metadata, (progress) => {
-                    setNotifications(prev => [...prev, {
-                        id: `upload-progress-${Date.now()}-${Math.random()}`,
-                        message: `Upload progress: ${progress}%`,
-                        type: 'info'
-                    }]);
-                });
+                await supabaseKeyBackupService.uploadBackup(key, { bookmarks, folders: folders as Folder[] }, metadata);
 
                 setNotifications(prev => [...prev, {
                     id: `upload-success-${Date.now()}`,
-                    message: 'Upload thành công! Dữ liệu đã được lưu với key của bạn.',
+                    message: 'Cloud backup uploaded successfully.',
                     type: 'success'
                 }]);
             } catch (error: any) {
@@ -304,13 +329,7 @@ ${bookmarksHtml}</DL><p>`;
         await perfMonitor.timeAsyncFunction('import_data', async () => {
             try {
                 const { supabaseKeyBackupService } = await import('../services/supabaseBackupService');
-                const result = await supabaseKeyBackupService.downloadBackup(key, (progress) => {
-                    setNotifications(prev => [...prev, {
-                        id: `import-progress-${Date.now()}-${Math.random()}`,
-                        message: `Import progress: ${progress}%`,
-                        type: 'info'
-                    }]);
-                });
+                const result = await supabaseKeyBackupService.downloadBackup(key);
 
                 // Save imported data
                 await libraryRepo.syncBookmarks(result.data.bookmarks);
@@ -323,13 +342,13 @@ ${bookmarksHtml}</DL><p>`;
 
                 setNotifications(prev => [...prev, {
                     id: `import-success-${Date.now()}`,
-                    message: `Import thành công! Đã tải ${result.data.bookmarks.length} bookmarks.`,
+                    message: `Import successful! Loaded ${result.data.bookmarks.length} bookmarks.`,
                     type: 'success'
                 }]);
             } catch (error: any) {
                 setNotifications(prev => [...prev, {
                     id: `import-error-${Date.now()}`,
-                    message: `Import thất bại: ${error.message}`,
+                    message: `Import failed: ${error.message}`,
                     type: 'error'
                 }]);
                 throw error;
@@ -344,13 +363,13 @@ ${bookmarksHtml}</DL><p>`;
                 await supabaseKeyBackupService.deleteBackup(id);
                 setNotifications(prev => [...prev, {
                     id: `delete-success-${Date.now()}`,
-                    message: 'Đã xóa bản sao lưu thành công.',
+                    message: 'Backup deleted successfully.',
                     type: 'success'
                 }]);
             } catch (error: any) {
                 setNotifications(prev => [...prev, {
                     id: `delete-error-${Date.now()}`,
-                    message: `Lỗi khi xóa: ${error.message}`,
+                    message: `Delete failed: ${error.message}`,
                     type: 'error'
                 }]);
                 throw error;

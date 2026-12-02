@@ -98,7 +98,7 @@ export const exportToCloud = async (connection: DbConnection): Promise<{ success
         const bookmarks = await getBookmarks();
 
         if (bookmarks.length === 0) {
-            return { success: false, message: 'Không có bookmark nào để export.' };
+            return { success: false, message: 'No bookmarks to export.' };
         }
 
         const hashesToClear = legacyHash === userHash ? [userHash] : [userHash, legacyHash];
@@ -159,15 +159,15 @@ export const exportToCloud = async (connection: DbConnection): Promise<{ success
         if (successCount > 0) {
             connection.isActive = true;
             await saveDbConnection(connection);
-            return { success: true, message: `Đã export thành công ${successCount}/${bookmarks.length} bookmark(s) lên cloud.` };
+            return { success: true, message: `Successfully exported ${successCount}/${bookmarks.length} bookmark(s) to cloud.` };
         } else {
-            return { success: false, message: 'Không thể export bookmark nào.' };
+            return { success: false, message: 'Failed to export bookmarks.' };
         }
 
     } catch (error: unknown) {
         console.error('Cloud export error:', error);
         const errorMessage = error instanceof Error ? error.message : String(error);
-        return { success: false, message: `Lỗi khi export: ${errorMessage}. Vui lòng kiểm tra kết nối.` };
+        return { success: false, message: `Export error: ${errorMessage}. Please check your connection.` };
     }
 };
 
@@ -183,7 +183,7 @@ export const importFromCloud = async (connection: DbConnection, mode: 'merge' | 
         }
 
         if (rows.length === 0) {
-            return { success: false, message: 'Không tìm thấy bookmark nào trong cloud.' };
+            return { success: false, message: 'No bookmarks found in cloud.' };
         }
 
         const cloudBookmarks: Bookmark[] = rows.map((row) => ({
@@ -219,12 +219,12 @@ export const importFromCloud = async (connection: DbConnection, mode: 'merge' | 
             await saveBookmarks(finalBookmarks);
         }
 
-        return { success: true, message: `Đã import thành công ${cloudBookmarks.length} bookmark(s) từ cloud. Mode: ${mode}` };
+        return { success: true, message: `Successfully imported ${cloudBookmarks.length} bookmark(s) from cloud. Mode: ${mode}` };
 
     } catch (error: unknown) {
         console.error('Cloud import error:', error);
         const errorMessage = error instanceof Error ? error.message : String(error);
-        return { success: false, message: `Lỗi khi import: ${errorMessage}. Vui lòng kiểm tra kết nối.` };
+        return { success: false, message: `Import error: ${errorMessage}. Please check your connection.` };
     }
 };
 

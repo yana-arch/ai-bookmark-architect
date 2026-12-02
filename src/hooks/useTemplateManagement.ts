@@ -80,7 +80,7 @@ ${folderGuide}
     const handleArchitectureStyleChange = useCallback((styleId: ArchitectureStyle) => {
         setSelectedArchitectureStyle(styleId);
         generateSystemPrompt(styleId, templateSettings.selectedTemplateId);
-        setNotifications(prev => [...prev, { id: 'style-applied', message: `Đã đổi phong cách kiến trúc sang "${styleId}".`, type: 'info' }]);
+        setNotifications(prev => [...prev, { id: 'style-applied', message: `Architecture style changed to "${styleId}".`, type: 'info' }]);
     }, [generateSystemPrompt, templateSettings.selectedTemplateId, setNotifications]);
 
     const handleSaveFolderTemplate = useCallback(async (template: FolderTemplate) => {
@@ -109,7 +109,7 @@ ${folderGuide}
         }));
 
         generateSystemPrompt(selectedArchitectureStyle, template.id);
-        setNotifications(prev => [...prev, { id: 'template-applied', message: `Đã áp dụng mẫu "${template.name}" làm chỉ dẫn cho AI.`, type: 'info' }]);
+        setNotifications(prev => [...prev, { id: 'template-applied', message: `Applied template "${template.name}" as AI guide.`, type: 'info' }]);
     }, [generateSystemPrompt, selectedArchitectureStyle, setNotifications]);
 
     const handleTemplateSettingsChange = useCallback((newSettings: Partial<TemplateSettings>) => {
